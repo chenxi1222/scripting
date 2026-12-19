@@ -1,0 +1,24 @@
+{
+  "name": "Surge Panel",
+  "version": "1.0.1",
+  "description": "Airport subscription usage, node health check and one-tap switching for Surge (adapted from loon-panel by MaYIHEI)",
+  "author": {
+    "name": "MaYIHEI (original loon-panel)",
+    "homepage": "https://github.com/MaYIHEI"
+  },
+  "entry": "index.tsx",
+  "icon": "gauge.with.dots.needle.67percent",
+  "color": "rgba(10, 132, 255, 1)",
+  "runInApp": false,
+  "contributors": [],
+  "iconImage": null,
+  "intentInputTypes": [],
+  "localizedNames": {
+    "en": "Surge Panel",
+    "zh": "Surge 面板"
+  },
+  "localizedDescriptions": {
+    "en": "Airport usage trends and forecasts, node latency and exit checks, and mode / node switching for Surge.",
+    "zh": "机场用量趋势和预测、节点延迟与出口体检、Surge 模式和节点切换。"
+  }
+}

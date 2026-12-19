@@ -1,0 +1,13 @@
+#!name=Surge 面板
+#!desc=给 Scripting「Surge 面板」小组件提供数据：定时体检节点（延迟、出口、解锁），网络切换后自动复测，节点挂了发通知或自动切换，锁定的策略组被还原时改回来；小组件可切换模式和节点。数据地址 http://1.1.1.1/surge-panel/data。脚本从 GitHub 远程加载，请开启 Surge 的脚本功能。
+#!author=adapted from MaYIHEI loon-panel
+
+[Script]
+# 节点体检：默认每 30 分钟一次，改频率就改 cronexp（cron 表达式）
+surge-panel-check = type=cron,cronexp="*/30 * * * *",script-path=https://raw.githubusercontent.com/chenxi1222/scripting/main/surge-panel/surge/surge-panel.js,timeout=120,wake-system=true
+# 网络切换后复测
+surge-panel-net = type=event,event-name=network-changed,script-path=https://raw.githubusercontent.com/chenxi1222/scripting/main/surge-panel/surge/surge-panel.js,timeout=60
+# 小组件数据和操作：请求 http://1.1.1.1/surge-panel/data 或 /set 时直接返回 JSON，不出网
+surge-panel-data = type=http-request,pattern=^http://(1\.1\.1\.1|8\.8\.8\.8)/surge-panel/(data|set|clear|opts)(\?|$),requires-body=true,script-path=https://raw.githubusercontent.com/chenxi1222/scripting/main/surge-panel/surge/surge-panel.js,timeout=30
+# 深度检测：App 手动触发，耗时较长
+surge-panel-deep = type=http-request,pattern=^http://(1\.1\.1\.1|8\.8\.8\.8)/surge-panel/deep(\?|$),script-path=https://raw.githubusercontent.com/chenxi1222/scripting/main/surge-panel/surge/surge-panel.js,timeout=90
