@@ -5,7 +5,7 @@
 #!arguments-desc=token：接口令牌（必填）；url：流量接口地址，形如 https://你的tailnet域名/traffic（必填）；policy：Tailscale 策略名，默认 Home Tailnet。
 
 [Panel]
-VPS 流量 = script-name=vps-traffic,update-interval=60
+VPS 流量 = script-name=vps-traffic,update-interval=7200
 
 [Script]
 vps-traffic = type=generic,timeout=15,script-path=https://raw.githubusercontent.com/chenxi1222/scripting/main/vps-traffic/vps-traffic.js,argument="token={{{token}}}&url={{{url}}}&policy={{{policy}}}"
