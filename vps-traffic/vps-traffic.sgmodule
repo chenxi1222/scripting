@@ -2,7 +2,7 @@
 #!desc=在 Surge 面板显示 VPS 本月（计费周期）与今日上下行、流量重置与到期时间。数据经 Tailscale 内网从 VPS 网关 /traffic 获取（vnstat 记录），不走公网。安装后请在模块参数里填写 url（接口地址）与 token（接口令牌）；policy 为 Tailscale 策略名。
 #!author=Muse
 #!arguments=token,url,policy:Home Tailnet
-#!arguments-desc=token：接口令牌（必填）；url：流量接口地址，形如 https://你的tailnet域名/traffic（必填）；policy：Tailscale 策略名，默认 Home Tailnet。
+#!arguments-desc=token：接口令牌（必填）；url：流量接口地址，形如 https://你的tailnet域名/traffic（必填）；policy：Tailscale 策略名，须与配置中实际策略名完全一致（如 𝐌𝐮𝐬𝐞 .𝐀𝐢）；脚本会自动兜底尝试已知策略名。
 
 [Panel]
 VPS 流量 = script-name=vps-traffic,update-interval=60

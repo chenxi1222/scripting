@@ -37,13 +37,24 @@ function done(content) {
 
 if (!url || !token) {
   done("请在模块参数里填写 url 与 token");
-} else $httpClient.get(
-  { url: url, headers: { "X-Traffic-Token": token }, policy: policy, timeout: 10 },
-  (error, response, data) => {
-    if (error || !data) {
-      done("请求失败：检查 Tailscale 策略与 Surge 是否已连接 tailnet");
-      return;
-    }
+} else {
+  // Try the configured policy first, then known Tailscale policy names,
+  // so a renamed/removed policy in the profile does not break the panel.
+  const candidates = [policy, "𝐌𝐮𝐬𝐞 .𝐀𝐢", "Home Tailnet"]
+    .filter((name, i, arr) => name && arr.indexOf(name) === i);
+  const attempt = (index) => $httpClient.get(
+    { url: url, headers: { "X-Traffic-Token": token }, policy: candidates[index], timeout: 10 },
+    (error, response, data) => {
+      if (error || !data) {
+        if (index + 1 < candidates.length) { attempt(index + 1); return; }
+        done("请求失败：" + (error || "无返回数据") +
+          "（策略 " + candidates.join(" / ") + "）");
+        return;
+      }
+      if (response && response.status === 401) {
+        done("请求失败：token 不正确（HTTP 401）");
+        return;
+      }
     let d;
     try { d = JSON.parse(data); } catch (e) {
       done("返回数据异常（HTTP " + (response && response.status) + "）");
@@ -55,6 +66,10 @@ if (!url || !token) {
     const remainDays = Math.max(0, Math.round((expiry - today) / 86400000));
     // Billing cycle resets on the 7th; gateway returns cycle usage.
     const cycle = d.cycle || d.month;
+    if (!cycle || !d.today) {
+      done("返回数据异常（HTTP " + (response && response.status) + "）");
+      return;
+    }
     let resetDays = cycle.days_remaining;
     if (resetDays === undefined || resetDays === null) {
       const nextReset = today.getDate() >= 7
@@ -68,6 +83,8 @@ if (!url || !token) {
       "重置：剩余 " + resetDays + " 天",
       "到期：2027年11月7日（剩余 " + remainDays + " 天）",
     ];
-    done(lines.join("\n"));
-  }
-);
+      done(lines.join("\n"));
+    }
+  );
+  attempt(0);
+}
