@@ -18,3 +18,12 @@ Scripting 小组件 + Surge 模块：机场流量、节点体检、模式/节点
 - Scripting 一键导入：https://www.scripting.fun/import_scripts/?urls=%5B%22https%3A%2F%2Fgithub.com%2Fchenxi1222%2Fscripting%2Ftree%2Fmain%2Fscripting-mcp%22%5D
 
 详细说明见 [scripting-mcp/README.md](scripting-mcp/README.md)。
+
+## vps-traffic · VPS 流量面板
+
+Surge 面板模块：显示 VPS 本月（计费周期）与今日上下行、重置与到期时间，
+数据经 Tailscale 内网从 VPS 网关获取。安装后需在模块参数里填 token 与接口地址。
+
+- Surge 模块一键安装：surge:///install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2Fchenxi1222%2Fscripting%2Fmain%2Fvps-traffic%2Fvps-traffic.sgmodule
+
+详细说明见 [vps-traffic/README.md](vps-traffic/README.md)。
