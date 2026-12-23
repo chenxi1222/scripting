@@ -1,0 +1,12 @@
+{
+  "name": "Surge Probe",
+  "icon": "waveform.path.ecg",
+  "color": "#0A3C6E",
+  "version": "0.1.0",
+  "description": "A native Surge network monitor.",
+  "localizedNames": { "zh": "Surge Probe" },
+  "runInApp": true,
+  "intentInputTypes": [],
+  "entry": "index.tsx",
+  "author": { "name": "chenxi1222", "homepage": null, "email": null }
+}
