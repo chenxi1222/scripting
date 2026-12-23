@@ -1,0 +1,16 @@
+{
+  "name": "Surge Panel",
+  "localizedNames": {
+    "zh": "Surge Panel"
+  },
+  "description": "Surge status widget via MCP",
+  "localizedDescriptions": {
+    "zh": "通过 MCP 显示 Loon 模式、出口、上下行流量、内存占用与策略组选择的桌面小组件。",
+    "en": "Loon status widget via MCP."
+  },
+  "version": "1.0.0",
+  "entry": "index.tsx",
+  "icon": "gauge.with.dots.needle.67percent",
+  "color": "rgba(10, 132, 255, 1)",
+  "runInApp": false
+}
