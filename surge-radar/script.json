@@ -1,0 +1,12 @@
+{
+  "name": "Surge Radar",
+  "icon": "waveform.path.ecg",
+  "color": "#0A3C6E",
+  "version": "1.0.0",
+  "description": "大号网络诊断雷达（Surge 版）。手动检测，隐藏 IP。",
+  "localizedNames": { "zh": "Surge Radar" },
+  "runInApp": true,
+  "intentInputTypes": [],
+  "entry": "index.tsx",
+  "author": { "name": "chenxi1222", "homepage": null, "email": null }
+}
