@@ -1,11 +1,12 @@
 import { HStack,VStack,ZStack,Text,Spacer,Image,Button,Link,Capsule,RoundedRectangle,Path,Script } from 'scripting'
+import type { Color, DynamicShapeStyle } from 'scripting'
 import { RefreshIntent, IPRefreshIntent } from './app_intents'
 import { region, testTime, rootGroup } from './client'
 import { snapshot,sites } from './checks'
 
-const blue={light:'#216EC6',dark:'#78B8FF'},purple={light:'#7153C4',dark:'#B6A5FF'},green={light:'#087A52',dark:'#60DFAB'}
-const amber={light:'#99520B',dark:'#FFC579'}
-const ink={light:'#152841',dark:'#F0F5FF'}, muted={light:'#60718B',dark:'#B6C5E0'}
+const blue:DynamicShapeStyle={light:'#216EC6',dark:'#78B8FF'},purple:DynamicShapeStyle={light:'#7153C4',dark:'#B6A5FF'},green:DynamicShapeStyle={light:'#087A52',dark:'#60DFAB'}
+const amber:DynamicShapeStyle={light:'#99520B',dark:'#FFC579'}
+const ink:DynamicShapeStyle={light:'#152841',dark:'#F0F5FF'}, muted:DynamicShapeStyle={light:'#60718B',dark:'#B6C5E0'}
 const flex={maxWidth:'infinity' as const,alignment:'leading' as const}
 const column={minWidth:0,maxWidth:'infinity' as const,alignment:'center' as const}
 function divider(height:number) {
@@ -33,7 +34,7 @@ const diagnostic={...flex,height:52}
 function panel() {
   return <RoundedRectangle cornerRadius={13} style="continuous" fill={{light:'rgba(145,177,228,0.14)',dark:'rgba(140,164,218,0.16)'}}/>
 }
-function title(symbol:string,name:string,color:typeof blue,extra:string) {
+function title(symbol:string,name:string,color:DynamicShapeStyle,extra:string) {
   return <HStack spacing={4}>
     <Image systemName={symbol} foregroundStyle={color} font={10}/>
     <Text font={11} fontWeight="bold" foregroundStyle={ink} lineLimit={1} minScaleFactor={0.72}>{name}</Text>
@@ -41,7 +42,7 @@ function title(symbol:string,name:string,color:typeof blue,extra:string) {
     <Text font={10} fontWeight="semibold" foregroundStyle={color} lineLimit={1} minScaleFactor={0.65}>{extra}</Text>
   </HStack>
 }
-function metric(icon:string,name:string,color:typeof blue,value:string) {
+function metric(icon:string,name:string,color:DynamicShapeStyle,value:string) {
   return <VStack alignment="center" spacing={3} frame={column}>
     <HStack spacing={3} frame={{height:12}}>
       <Image systemName={icon} font={10} foregroundStyle={color} frame={{width:11,height:11}}/>
@@ -51,7 +52,7 @@ function metric(icon:string,name:string,color:typeof blue,value:string) {
   </VStack>
 }
 function gauge(score:number|null|undefined) {
-  const tint=score==null?muted:score<45?'#EC6266':score<75?amber:green
+  const tint:Color|DynamicShapeStyle=score==null?muted:score<45?'#EC6266':score<75?amber:green
   return <ZStack frame={{width:59,height:38}}>
     {Array.from({length:21},(_,i)=>{
       const theta=Math.PI*i/20
@@ -64,7 +65,7 @@ function gauge(score:number|null|undefined) {
     </VStack>
   </ZStack>
 }
-function property(name:string,value:string,tint=ink) {
+function property(name:string,value:string,tint:Color|DynamicShapeStyle=ink) {
   return <VStack alignment="center" spacing={3} frame={column}>
     <Text font={8} foregroundStyle={muted} lineLimit={1}>{name}</Text>
     <Text font={10} fontWeight="semibold" foregroundStyle={tint} lineLimit={1} minScaleFactor={0.7}>{value}</Text>
@@ -95,7 +96,7 @@ export function Radar(p:any) {
     <HStack spacing={tileGap}>{tile(i+2)}{tile(i+3)}</HStack>
     <HStack spacing={tileGap}>{tile(i+4)}{tile(i+5)}</HStack>
   </VStack>
-  const label=(s:string,c=ink)=><Text font={10} foregroundStyle={c} lineLimit={1} minScaleFactor={0.65}>{s}</Text>
+  const label=(s:string,c:Color|DynamicShapeStyle=ink)=><Text font={10} foregroundStyle={c} lineLimit={1} minScaleFactor={0.65}>{s}</Text>
   const dns = (d:any)=>d?.ok?'✓':d?.empty?'空':d?'失败':'—'
   const pct = Math.round(Math.min(1,Math.max(0,p.memRatio ?? 0))*100)
   const delay = p.delay === '点刷新' ? '待测速' : p.delay

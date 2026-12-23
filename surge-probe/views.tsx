@@ -1,15 +1,16 @@
 import { VStack,HStack,ZStack,Text,Image,Spacer,RoundedRectangle,Capsule,PathShape,Path,Script } from "scripting"
+import type { Color, DynamicShapeStyle } from "scripting"
 import {Dashboard,Row,ms,pct,fmtBytes,time,displayed} from "./model"
 import {chartRange,clockLabel} from "./native"
 import {axis,segments,drawLine,styles} from "./chart"
-export const T1={light:"#1C1C1E",dark:"#FFFFFF"},T2={light:"#6E6E73",dark:"#98989F"},CARD={light:"#F2F2F7",dark:"#2C2C2E"},GRID={light:"#DADCE5",dark:"#42424A"}
-export const BLUE="#0A84FF",GREEN="#34A853",PURPLE="#7962D9",ORANGE="#FF9500",RED="#FF3B30";
+export const T1:DynamicShapeStyle={light:"#1C1C1E",dark:"#FFFFFF"},T2:DynamicShapeStyle={light:"#6E6E73",dark:"#98989F"},CARD:DynamicShapeStyle={light:"#F2F2F7",dark:"#2C2C2E"},GRID:DynamicShapeStyle={light:"#DADCE5",dark:"#42424A"}
+export const BLUE:Color="#0A84FF",GREEN:Color="#34A853",PURPLE:Color="#7962D9",ORANGE:Color="#FF9500",RED:Color="#FF3B30";
 const textStyle={lineLimit:1,minScaleFactor:0.65}
-const PLOT={light:"#F7F8FA",dark:"#22232A"},LINEGRID={light:"#E4E6EB",dark:"#393A43"}
+const PLOT:DynamicShapeStyle={light:"#F7F8FA",dark:"#22232A"},LINEGRID:DynamicShapeStyle={light:"#E4E6EB",dark:"#393A43"}
 // The same width and pattern in both the legend and table.
 const SWATCH_WIDTH=26
 function Swatch({color,index}:{color:string,index:number}){
- return <PathShape frame={{width:SWATCH_WIDTH,height:6}} fill="clear" stroke={{shapeStyle:color,strokeStyle:{lineWidth:1.7,lineCap:"round",dash:styles[index%4],lineJoin:"round"}}} draw={(p:any,s:any)=>{p.move({x:1,y:s.height/2});p.addLine({x:s.width-1,y:s.height/2})}}/>
+ return <PathShape frame={{width:SWATCH_WIDTH,height:6}} fill="clear" stroke={{shapeStyle:color as Color,strokeStyle:{lineWidth:1.7,lineCap:"round",dash:styles[index%4],lineJoin:"round"}}} draw={(p:any,s:any)=>{p.move({x:1,y:s.height/2});p.addLine({x:s.width-1,y:s.height/2})}}/>
 }
 export function Header(p:{d:Dashboard,action?:any,compact?:boolean}){
  const {d}=p, o=d.overview
@@ -22,7 +23,7 @@ export function Header(p:{d:Dashboard,action?:any,compact?:boolean}){
    {p.action??null}
  </HStack>
 }
-function Stat(p:{label:string,value:string,color?:string,icon?:string}){
+function Stat(p:{label:string,value:string,color?:Color|DynamicShapeStyle,icon?:string}){
  return <VStack alignment="leading" spacing={2} frame={{maxWidth:"infinity",alignment:"leading"}}>
   <HStack spacing={3}>{p.icon?<Image systemName={p.icon} font={9} foregroundStyle={p.color??T2}/>:null}<Text {...textStyle} font={9} foregroundStyle={T2}>{p.label}</Text></HStack>
   <Text {...textStyle} font={13} fontWeight="semibold" monospacedDigit foregroundStyle={T1}>{p.value}</Text>
@@ -72,8 +73,8 @@ export function Trend({rows,height=86,legend=true,interval=15}:{rows:Row[],heigh
       for(const f of [0,.5,1]){const y=pad+f*(s.height-2*pad);path.move({x:pad,y});path.addLine({x:s.width-pad,y})}
       for(const f of [.25,.5,.75]){const x=pad+f*(s.width-2*pad);path.move({x,y:pad});path.addLine({x,y:s.height-pad})}
     }}/>
-    {visible.map((r,i)=><PathShape key={"line-"+r.id} fill="clear" stroke={{shapeStyle:r.color,strokeStyle:{lineWidth:1.65,lineCap:"round",lineJoin:"round",dash:styles[i]}}} draw={(path:any,s:any)=>{drawLine(path,groups(r,s))}}/>)}
-    {visible.map(r=><PathShape key={"marker-"+r.id} fill={r.color} stroke={{shapeStyle:PLOT,strokeStyle:{lineWidth:0.7}}} draw={(path:any,s:any)=>{
+    {visible.map((r,i)=><PathShape key={"line-"+r.id} fill="clear" stroke={{shapeStyle:r.color as Color,strokeStyle:{lineWidth:1.65,lineCap:"round",lineJoin:"round",dash:styles[i]}}} draw={(path:any,s:any)=>{drawLine(path,groups(r,s))}}/>)}
+    {visible.map(r=><PathShape key={"marker-"+r.id} fill={r.color as Color} stroke={{shapeStyle:PLOT,strokeStyle:{lineWidth:0.7}}} draw={(path:any,s:any)=>{
      const all=groups(r,s).flat();const dots=all.length<=12?all:all.slice(-1)
      for(let i=0;i<dots.length;i++){const p=dots[i],radius=i===dots.length-1?2.6:1.55;path.addEllipse({x:p.x-radius,y:p.y-radius,width:radius*2,height:radius*2})}
     }}/>)}
@@ -106,8 +107,8 @@ export function Footer({d}:{d:Dashboard}){
 export function CompactRoutes({rows,vertical=false}:{rows:Row[],vertical?:boolean}){
  const items=displayed(rows)
  if(!items.length)return <HStack spacing={5} padding={6} frame={{maxWidth:"infinity",alignment:"leading"}} background={<RoundedRectangle cornerRadius={8} fill={CARD}/>}><Image systemName="plus.circle" font={11} foregroundStyle={BLUE}/><Text font={10} foregroundStyle={T2}>添加监测线路</Text></HStack>
- if(vertical)return <VStack spacing={4}>{items.map(r=><HStack key={r.id} spacing={4}><Image systemName="circle.fill" font={6} foregroundStyle={r.color}/><Text font={10} foregroundStyle={T1} {...textStyle}>{r.name}</Text><Spacer minLength={0}/><Text font={11} fontWeight="semibold" monospacedDigit foregroundStyle={r.lastMs===null&&r.count?RED:T1} {...textStyle}>{r.lastMs===null&&r.count?"失败":ms(r.lastMs)}</Text></HStack>)}</VStack>
- return <HStack spacing={6}>{items.map(r=><VStack key={r.id} alignment="leading" spacing={2} padding={{vertical:4,horizontal:6}} frame={{maxWidth:"infinity",alignment:"leading"}} background={<RoundedRectangle cornerRadius={8} fill={CARD}/>}><HStack spacing={3}><Image systemName="circle.fill" font={6} foregroundStyle={r.color}/><Text font={9} foregroundStyle={T2} {...textStyle}>{r.name}</Text></HStack><Text font={13} fontWeight="semibold" monospacedDigit foregroundStyle={r.lastMs===null&&r.count?RED:T1} {...textStyle}>{r.lastMs===null&&r.count?"失败":ms(r.lastMs)}</Text></VStack>)}</HStack>
+ if(vertical)return <VStack spacing={4}>{items.map(r=><HStack key={r.id} spacing={4}><Image systemName="circle.fill" font={6} foregroundStyle={r.color as Color}/><Text font={10} foregroundStyle={T1} {...textStyle}>{r.name}</Text><Spacer minLength={0}/><Text font={11} fontWeight="semibold" monospacedDigit foregroundStyle={r.lastMs===null&&r.count?RED:T1} {...textStyle}>{r.lastMs===null&&r.count?"失败":ms(r.lastMs)}</Text></HStack>)}</VStack>
+ return <HStack spacing={6}>{items.map(r=><VStack key={r.id} alignment="leading" spacing={2} padding={{vertical:4,horizontal:6}} frame={{maxWidth:"infinity",alignment:"leading"}} background={<RoundedRectangle cornerRadius={8} fill={CARD}/>}><HStack spacing={3}><Image systemName="circle.fill" font={6} foregroundStyle={r.color as Color}/><Text font={9} foregroundStyle={T2} {...textStyle}>{r.name}</Text></HStack><Text font={13} fontWeight="semibold" monospacedDigit foregroundStyle={r.lastMs===null&&r.count?RED:T1} {...textStyle}>{r.lastMs===null&&r.count?"失败":ms(r.lastMs)}</Text></VStack>)}</HStack>
 }
 export function BriefExit({d}:{d:Dashboard}){
  const o=d.overview, r=o?.exitReading??d.snap?.rows.find(x=>x.node===o?.exit&&x.enabled),reused=o?.exitReading?.reused===true,web=o?.exitReading?.webMeasured?(o.exitReading.webMs==null?"失败":ms(o.exitReading.webMs)):"—"

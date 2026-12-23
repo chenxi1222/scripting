@@ -2,12 +2,13 @@ import { policies, read, region, latency, hasKey, rootGroup, findGroup } from '.
 import { RefreshIntent } from './app_intents'
 import { Radar } from './radar'
 import { VStack, HStack, ZStack, Text, Image, Spacer, Capsule, RoundedRectangle, Link, Button, Path, Script, Widget } from 'scripting'
+import type { Color, DynamicShapeStyle } from 'scripting'
 
 
-const GREEN = '#34A853', ORANGE = '#FF9500', BLUE = '#0A84FF', RED = '#FF3B30'
-const T1 = { light: '#1C1C1E', dark: '#FFFFFF' }
-const T2 = { light: '#6E6E73', dark: '#98989F' }
-const CARD = { light: '#F2F2F7', dark: '#2C2C2E' }
+const GREEN: Color = '#34A853', ORANGE: Color = '#FF9500', BLUE: Color = '#0A84FF', RED: Color = '#FF3B30'
+const T1: DynamicShapeStyle = { light: '#1C1C1E', dark: '#FFFFFF' }
+const T2: DynamicShapeStyle = { light: '#6E6E73', dark: '#98989F' }
+const CARD: DynamicShapeStyle = { light: '#F2F2F7', dark: '#2C2C2E' }
 
 function fmtBytes(n?: number): string {
   if (n === undefined || !Number.isFinite(n) || n < 0) return '—'
@@ -20,7 +21,7 @@ function pick(obj: any, k: string): number | undefined {
   const v = obj?.[k]
   return typeof v === 'number' && Number.isFinite(v) ? v : undefined
 }
-function Cell(p: { icon: string; label: string; value: string; sub?: string; color?: string; fontSize?: number }) {
+function Cell(p: { icon: string; label: string; value: string; sub?: string; color?: Color; fontSize?: number }) {
   return (
     <VStack alignment="leading" spacing={3} padding={{ horizontal: 8, vertical: 5 }}
       frame={{ maxWidth: 'infinity', alignment: 'leading' }}
@@ -34,7 +35,7 @@ function Cell(p: { icon: string; label: string; value: string; sub?: string; col
     </VStack>
   )
 }
-function Traffic(p: { icon: string; label: string; value: string; color: string }) {
+function Traffic(p: { icon: string; label: string; value: string; color: Color }) {
   return (
     <VStack alignment="leading" spacing={2} frame={{ maxWidth: 'infinity', alignment: 'leading' }}>
       <HStack spacing={5}>
@@ -150,7 +151,7 @@ async function main() {
       <Cell icon="bolt.fill" label="节点延迟" value={delay} fontSize={11} color={GREEN} />
     </HStack>
   )
-  const service = (group: string, symbol: string, color: string, file?: string) => (
+  const service = (group: string, symbol: string, color: Color, file?: string) => (
     <VStack alignment="leading" spacing={3} padding={{horizontal:8,vertical:5}}
       frame={{maxWidth:'infinity', alignment:'leading'}}
       background={<RoundedRectangle cornerRadius={13} style="continuous" fill={CARD}/>}>

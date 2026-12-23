@@ -2,11 +2,13 @@
 import { RefreshIntent } from './app_intents'
 import { mcp, selections, findSel, resolveExit, latency } from './client'
 import { VStack, HStack, ZStack, Text, Image, Spacer, Capsule, RoundedRectangle, Link, Button, Path, Script, Widget, fetch as sFetch } from 'scripting'
+import type { Color, DynamicShapeStyle } from 'scripting'
+type Paint = Color | DynamicShapeStyle
 
-const GREEN = '#34A853', ORANGE = '#FF9500', BLUE = '#0A84FF', RED = '#FF3B30'
-const T1 = { light: '#1C1C1E', dark: '#FFFFFF' }
-const T2 = { light: '#6E6E73', dark: '#98989F' }
-const CARD = { light: '#F2F2F7', dark: '#2C2C2E' }
+const GREEN: Color = '#34A853', ORANGE: Color = '#FF9500', BLUE: Color = '#0A84FF', RED: Color = '#FF3B30'
+const T1: DynamicShapeStyle = { light: '#1C1C1E', dark: '#FFFFFF' }
+const T2: DynamicShapeStyle = { light: '#6E6E73', dark: '#98989F' }
+const CARD: DynamicShapeStyle = { light: '#F2F2F7', dark: '#2C2C2E' }
 const REGION: Record<string, string> = { SG: '🇸🇬 新加坡', HK: '🇭🇰 香港', TW: '🇹🇼 台湾', JP: '🇯🇵 日本', KR: '🇰🇷 韩国', US: '🇺🇸 美国', CN: '🇨🇳 中国', GB: '🇬🇧 英国', DE: '🇩🇪 德国', AU: '🇦🇺 澳大利亚' }
 const CITY: Record<string,string> = { Singapore:'新加坡市', 'Hong Kong':'香港', Taipei:'台北', Tokyo:'东京', Osaka:'大阪', Seoul:'首尔', 'Los Angeles':'洛杉矶', 'San Jose':'圣何塞', Seattle:'西雅图', Frankfurt:'法兰克福', London:'伦敦', Sydney:'悉尼', Shanghai:'上海', Beijing:'北京', Shenzhen:'深圳', Guangzhou:'广州' }
 function shortNode(sel?: string): string {
@@ -32,7 +34,7 @@ function pick(obj: any, k: string): number | undefined {
   const v = obj?.[k]
   return typeof v === 'number' && Number.isFinite(v) ? v : undefined
 }
-function Cell(p: { icon: string; label: string; value: string; sub?: string; color?: string; fontSize?: number }) {
+function Cell(p: { icon: string; label: string; value: string; sub?: string; color?: Paint; fontSize?: number }) {
   return (
     <VStack alignment="leading" spacing={3} padding={{ horizontal: 8, vertical: 5 }}
       frame={{ maxWidth: 'infinity', alignment: 'leading' }}
@@ -46,7 +48,7 @@ function Cell(p: { icon: string; label: string; value: string; sub?: string; col
     </VStack>
   )
 }
-function Traffic(p: { icon: string; label: string; value: string; color: string }) {
+function Traffic(p: { icon: string; label: string; value: string; color: Paint }) {
   return (
     <VStack alignment="leading" spacing={2} frame={{ maxWidth: 'infinity', alignment: 'leading' }}>
       <HStack spacing={5}>

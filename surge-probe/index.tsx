@@ -1,4 +1,5 @@
 import {Navigation,NavigationStack,Script,ScrollView,VStack,HStack,Text,Image,Spacer,Button,SecureField,TextField,Toggle,Picker,RoundedRectangle,useState,useEffect,Widget} from "scripting"
+import type { Color } from "scripting"
 import {hasKey,saveKey,localConfig,cached,loadDashboard,discover,saveConfig,probeNow} from "./client"
 import {Config,Dashboard,Route,COLORS,DEFAULT,newRoute,ms,pct,time,MAX_VISIBLE,displayed} from "./model"
 import {Header,Summary,Trend,Rows,Footer,T1,T2,CARD,BLUE,GREEN,ORANGE} from "./views"
@@ -64,11 +65,11 @@ function Main(){
         <Button title="添加所选节点" action={()=>add(candidate)} disabled={busy}/>
         <HStack><TextField title="或手动输入节点/策略名" value={custom} onChanged={setCustom}/><Button title="添加" action={()=>add(custom)} disabled={!custom.trim()||busy}/></HStack>
         {cfg.routes.map(r=><VStack key={r.id} alignment="leading" spacing={8} padding={8} background={<RoundedRectangle cornerRadius={11} fill={{light:"#FFFFFF",dark:"#1C1C1E"}}/>}>
-          <Button action={()=>setExpanded(expanded===r.id?null:r.id)} buttonStyle="plain"><HStack spacing={8}><Image systemName="circle.fill" foregroundStyle={/^#[\da-f]{6}$/i.test(r.color)?r.color:BLUE}/><VStack alignment="leading" spacing={3}><Text font={14} fontWeight="semibold" lineLimit={1}>{r.name}</Text><Text font={11} foregroundStyle={T2} lineLimit={1}>{r.node} · {r.enabled?"已启用":"已暂停"}{r.visible?" · 显示":""}</Text></VStack><Spacer/><Image systemName={expanded===r.id?"chevron.up":"chevron.down"} font={12} foregroundStyle={T2}/></HStack></Button>
+          <Button action={()=>setExpanded(expanded===r.id?null:r.id)} buttonStyle="plain"><HStack spacing={8}><Image systemName="circle.fill" foregroundStyle={/^#[\da-f]{6}$/i.test(r.color)?r.color as Color:BLUE}/><VStack alignment="leading" spacing={3}><Text font={14} fontWeight="semibold" lineLimit={1}>{r.name}</Text><Text font={11} foregroundStyle={T2} lineLimit={1}>{r.node} · {r.enabled?"已启用":"已暂停"}{r.visible?" · 显示":""}</Text></VStack><Spacer/><Image systemName={expanded===r.id?"chevron.up":"chevron.down"} font={12} foregroundStyle={T2}/></HStack></Button>
           {expanded===r.id?<>
           <TextField title="显示名称" value={r.name} onChanged={v=>update(r.id,{name:v})}/>
           <TextField title="颜色 #RRGGBB" value={r.color} onChanged={v=>update(r.id,{color:v})}/>
-          <HStack spacing={10}>{COLORS.map(c=><Button key={c} buttonStyle="plain" action={()=>update(r.id,{color:c})}><Image systemName={r.color===c?"checkmark.circle.fill":"circle.fill"} font={23} foregroundStyle={c}/></Button>)}</HStack>
+          <HStack spacing={10}>{COLORS.map(c=><Button key={c} buttonStyle="plain" action={()=>update(r.id,{color:c})}><Image systemName={r.color===c?"checkmark.circle.fill":"circle.fill"} font={23} foregroundStyle={c as Color}/></Button>)}</HStack>
           <Toggle title="启用探测" value={r.enabled} onChanged={v=>update(r.id,{enabled:v})}/>
           <Toggle title="显示于面板" value={r.visible} onChanged={v=>update(r.id,{visible:v})}/>
           <Button title="移除线路" action={()=>setCfg(v=>({...v,routes:v.routes.filter(x=>x.id!==r.id)}))}/></>:null}
@@ -79,7 +80,7 @@ function Main(){
     </>:null}
     {!showSettings?<Card title="历史明细">
       {rows.filter(r=>r.enabled).map(r=><VStack key={r.id} alignment="leading" spacing={4}>
-        <HStack><Image systemName="circle.fill" font={8} foregroundStyle={r.color}/><Text font={14} fontWeight="semibold">{r.name}</Text><Spacer/><Text font={11} foregroundStyle={T2}>{r.count} 次</Text></HStack>
+        <HStack><Image systemName="circle.fill" font={8} foregroundStyle={r.color as Color}/><Text font={14} fontWeight="semibold">{r.name}</Text><Spacer/><Text font={11} foregroundStyle={T2}>{r.count} 次</Text></HStack>
         {note("P50 "+ms(r.median)+" · P95 "+ms(r.p95)+" · 抖动 "+ms(r.jitter)+" · 失败率 "+pct(r.failureRate))}
         {note("最新："+time(r.lastAt)+" · "+(r.lastStatus??"—"))}
       </VStack>)}

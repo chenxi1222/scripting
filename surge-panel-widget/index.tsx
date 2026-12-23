@@ -1,10 +1,11 @@
-import { Script, NavigationStack, ScrollView, VStack, HStack, Text, Image, Button, SecureField, RoundedRectangle, useState, Widget } from 'scripting'
+import { Script, Navigation, NavigationStack, ScrollView, VStack, HStack, Text, Image, Button, SecureField, RoundedRectangle, useState, Widget } from 'scripting'
+import type { Color, DynamicShapeStyle } from 'scripting'
 import { hasKey, saveKey, mcp } from './client'
 
-const BLUE = '#0A84FF', GREEN = '#34A853', ORANGE = '#FF9500'
-const T1 = { light: '#1C1C1E', dark: '#FFFFFF' }
-const T2 = { light: '#6E6E73', dark: '#98989F' }
-const CARD = { light: '#F2F2F7', dark: '#2C2C2E' }
+const BLUE: Color = '#0A84FF', GREEN: Color = '#34A853', ORANGE: Color = '#FF9500'
+const T1: DynamicShapeStyle = { light: '#1C1C1E', dark: '#FFFFFF' }
+const T2: DynamicShapeStyle = { light: '#6E6E73', dark: '#98989F' }
+const CARD: DynamicShapeStyle = { light: '#F2F2F7', dark: '#2C2C2E' }
 
 function Main() {
   const [key, setKey] = useState('')
@@ -45,5 +46,5 @@ function Main() {
     </NavigationStack>
   )
 }
-async function main() { await Script.present({ title: 'Surge Panel', content: <Main /> }) }
+async function main() { await Navigation.present(<Main />); Script.exit() }
 void main()
