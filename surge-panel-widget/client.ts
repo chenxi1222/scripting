@@ -17,37 +17,96 @@ export function saveKey(key: string) {
     throw Error('无法保存到本机 Keychain')
 }
 
+// MCP 会话：必须先 initialize 拿 Mcp-Session-Id，再发 notifications/initialized，
+// 后续请求带会话头，否则 Surge 直接拒绝 tools/call。
 let id = 10
-export async function mcp(tool: string, args: any = {}, key?: string, timeout = 12): Promise<any> {
-  const k = key ?? loadKey()
-  if (!k) throw Error('请先设置 Surge API Key')
-  const reqId = ++id
+let session: { key: string, sid: string | null, protocol: string } | null = null
+let handshaking: { key: string, promise: Promise<void> } | null = null
+
+function headerOf(res: any, name: string): string | null {
+  try {
+    const h = res?.headers
+    const v = h?.get?.(name) ?? h?.get?.(name.toLowerCase()) ?? h?.[name] ?? h?.[name.toLowerCase()]
+    return typeof v === 'string' && v ? v : null
+  } catch { return null }
+}
+async function post(k: string, method: string, params: any, timeout: number, notify = false) {
+  const reqId = notify ? null : ++id
+  const headers: Record<string, string> = {
+    Authorization: 'Bearer ' + k, 'X-Key': k, 'Content-Type': 'application/json',
+    Accept: 'application/json, text/event-stream',
+    'MCP-Protocol-Version': session?.key === k ? session.protocol : '2025-11-25',
+  }
+  if (session?.key === k && session.sid) headers['Mcp-Session-Id'] = session.sid
   let res: any
   try {
     res = await sFetch(ENDPOINT, {
-      method: 'POST', allowInsecureRequest: true, timeout,
-      headers: { Authorization: 'Bearer ' + k, 'X-Key': k, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: reqId, method: 'tools/call', params: { name: tool, arguments: args } }),
+      method: 'POST', allowInsecureRequest: true, timeout, headers,
+      body: JSON.stringify(notify
+        ? { jsonrpc: '2.0', method, params }
+        : { jsonrpc: '2.0', id: reqId, method, params }),
     })
-  } catch { throw Error('无法连接本机 Surge') }
+  } catch { throw Error('连不上 Surge：请确认 Surge 正在运行且 http-api-mcp 已开启') }
   if (res.status === 401) throw Error('API Key 不正确')
   if (res.status === 403) throw Error('MCP 未开启或订阅不支持（403）')
-  if (res.status < 200 || res.status >= 300) throw Error('Surge MCP HTTP ' + res.status)
+  const sid = headerOf(res, 'Mcp-Session-Id')
+  if (sid && session?.key === k) session.sid = sid
+  return { res, reqId, sid }
+}
+async function parseRpc(res: any, reqId: number | null): Promise<any> {
   const body = await res.text()
   let v: any
   try { v = JSON.parse(body) } catch {
-    const events = body.split(/\r?\n/).filter((l: string) => l.startsWith('data:')).map((l: string) => { try { return JSON.parse(l.slice(5)) } catch { return null } })
+    const events = body.split(/\r?\n/).filter((l: string) => l.startsWith('data:'))
+      .map((l: string) => { try { return JSON.parse(l.slice(5)) } catch { return null } })
     v = events.find((x: any) => x?.id === reqId)
   }
-  if (!v || v.error) throw Error('MCP 请求失败')
-  let r = v.result?.structuredContent
-  if (!r) {
-    const t = v.result?.content?.find((x: any) => x.type === 'text')?.text
-    try { r = JSON.parse(t) } catch { r = t ? { message: t } : null }
+  return v
+}
+async function handshake(k: string, timeout: number) {
+  session = { key: k, sid: null, protocol: '2025-11-25' }
+  const { res, reqId, sid } = await post(k, 'initialize', {
+    protocolVersion: '2025-11-25', capabilities: {},
+    clientInfo: { name: 'surge-panel', version: '1.0.0' },
+  }, timeout)
+  if (res.status < 200 || res.status >= 300) { session = null; throw Error('MCP 握手失败（HTTP ' + res.status + '）') }
+  const v = await parseRpc(res, reqId)
+  if (!v?.result?.protocolVersion) { session = null; throw Error('MCP 握手失败：' + (v?.error?.message ?? '无有效响应')) }
+  session.protocol = v.result.protocolVersion
+  if (sid) session.sid = sid
+  const n = await post(k, 'notifications/initialized', {}, timeout, true)
+  if (![200, 202, 204].includes(n.res.status)) { session = null; throw Error('MCP 握手失败（initialized HTTP ' + n.res.status + '）') }
+}
+function ensureSession(k: string, timeout: number): Promise<void> {
+  if (session?.key === k) return Promise.resolve()
+  if (handshaking?.key === k) return handshaking.promise
+  const promise = handshake(k, timeout).finally(() => { if (handshaking?.promise === promise) handshaking = null })
+  handshaking = { key: k, promise }
+  return promise
+}
+const sessionGone = (status: number, v: any) =>
+  status === 400 || status === 404 ||
+  /session|initialize/i.test(String(v?.error?.message ?? ''))
+
+export async function mcp(tool: string, args: any = {}, key?: string, timeout = 12): Promise<any> {
+  const k = key ?? loadKey()
+  if (!k) throw Error('请先设置 Surge API Key')
+  for (let attempt = 0; ; attempt++) {
+    await ensureSession(k, timeout)
+    const { res, reqId } = await post(k, 'tools/call', { name: tool, arguments: args }, timeout)
+    const v = res.status >= 200 && res.status < 300 ? await parseRpc(res, reqId) : null
+    if (attempt === 0 && sessionGone(res.status, v)) { session = null; continue }
+    if (res.status < 200 || res.status >= 300) throw Error('Surge MCP HTTP ' + res.status)
+    if (!v || v.error) throw Error('MCP 请求失败：' + (v?.error?.message ?? '无有效响应'))
+    let r = v.result?.structuredContent
+    if (!r) {
+      const t = v.result?.content?.find((x: any) => x.type === 'text')?.text
+      try { r = JSON.parse(t) } catch { r = t ? { message: t } : null }
+    }
+    if (v.result?.isError || r?.error) throw Error('Surge 工具失败')
+    if (r == null) throw Error('MCP 无有效结果')
+    return r
   }
-  if (v.result?.isError || r?.error) throw Error('Surge 工具失败')
-  if (r == null) throw Error('MCP 无有效结果')
-  return r
 }
 
 // 策略组选择：list_policy_groups -> { 组名: 当前选中 }

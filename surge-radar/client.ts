@@ -11,34 +11,85 @@ export function saveToken(token: string) {
   if (vault.get(slot) !== token) throw Error('钥匙串不可用')
 }
 type Tool = 'get_status' | 'list_policy_groups' | 'test_policies' | 'dns_lookup' | 'match_rule' | 'list_requests' | 'dump_runtime_data'
+// MCP 会话：先 initialize 拿 Mcp-Session-Id，再 notifications/initialized，后续带会话头。
+// 错误码：检查端口=连不上，检查授权=Key 错，检查权限=403，握手失败=initialize 失败。
 let id = 0
+let session: {key:string, sid:string|null, protocol:string} | null = null
+let handshaking: {key:string, promise:Promise<void>} | null = null
+function headerOf(res:any, name:string): string | null {
+  try {
+    const h = res?.headers
+    const v = h?.get?.(name) ?? h?.get?.(name.toLowerCase()) ?? h?.[name] ?? h?.[name.toLowerCase()]
+    return typeof v === 'string' && v ? v : null
+  } catch { return null }
+}
+async function post(key:string, method:string, params:any, timeout:number, notify=false) {
+  const requestId = notify ? null : ++id
+  const request = (S as any).fetch ?? globalThis.fetch
+  const headers: Record<string,string> = {Authorization:'Bearer '+key, 'X-Key':key,
+    'Content-Type':'application/json', Accept:'application/json, text/event-stream',
+    'MCP-Protocol-Version': session?.key===key ? session.protocol : '2025-11-25'}
+  if (session?.key===key && session.sid) headers['Mcp-Session-Id'] = session.sid
+  let res:any
+  try {
+    res = await request(endpoint, {method:'POST', allowInsecureRequest:true, redirect:'error',
+      signal:(globalThis as any).AbortSignal?.timeout?.(timeout), headers,
+      body:JSON.stringify(notify ? {jsonrpc:'2.0', method, params}
+        : {jsonrpc:'2.0', id:requestId, method, params})})
+  } catch { throw Error('检查端口') }
+  if (res.status === 401) throw Error('检查授权')
+  if (res.status === 403) throw Error('检查权限')
+  const sid = headerOf(res, 'Mcp-Session-Id')
+  if (sid && session?.key===key) session.sid = sid
+  return {res, requestId, sid}
+}
+async function parseRpc(res:any, requestId:number|null): Promise<any> {
+  const raw: string = await res.text()
+  const frames = /^data:/m.test(raw) ? raw.split(/\r?\n\r?\n/).map((block:string) =>
+    block.split(/\r?\n/).filter((x:string) => x.startsWith('data:')).map((x:string) => x.slice(5)).join('\n')) : [raw]
+  for (const frame of frames) {
+    if (!frame.trim() || frame.trim() === '[DONE]') continue
+    try { const obj = JSON.parse(frame); if (obj.id === requestId) return obj } catch {}
+  }
+  return null
+}
+async function handshake(key:string) {
+  session = {key, sid:null, protocol:'2025-11-25'}
+  const {res, requestId, sid} = await post(key, 'initialize', {
+    protocolVersion:'2025-11-25', capabilities:{},
+    clientInfo:{name:'surge-radar', version:'1.0.0'}}, 8000)
+  if (!res.ok) { session = null; throw Error('握手失败') }
+  const v = await parseRpc(res, requestId)
+  if (!v?.result?.protocolVersion) { session = null; throw Error('握手失败') }
+  session.protocol = v.result.protocolVersion
+  if (sid) session.sid = sid
+  const n = await post(key, 'notifications/initialized', {}, 8000, true)
+  if (![200,202,204].includes(n.res.status)) { session = null; throw Error('握手失败') }
+}
+function ensureSession(key:string): Promise<void> {
+  if (session?.key===key) return Promise.resolve()
+  if (handshaking?.key===key) return handshaking.promise
+  const promise = handshake(key).finally(() => { if (handshaking?.promise===promise) handshaking = null })
+  handshaking = {key, promise}
+  return promise
+}
+const sessionGone = (status:number, v:any) =>
+  status===400 || status===404 || /session|initialize/i.test(String(v?.error?.message ?? ''))
 export async function read(tool: Tool, args: object = {}, token?: string) {
   const key = token ?? vault?.get(slot)
   if (!key) throw Error('先运行设置')
-  const requestId = ++id
-  const request = (S as any).fetch ?? globalThis.fetch
-  const res = await request(endpoint, {
-    method: 'POST', allowInsecureRequest: true, redirect: 'error',
-    signal: (globalThis as any).AbortSignal?.timeout?.(tool === 'test_policies' ? 20000 : 8000),
-    headers: {Authorization: 'Bearer ' + key, 'X-Key': key, 'Content-Type': 'application/json',
-      Accept: 'application/json, text/event-stream'},
-    body: JSON.stringify({jsonrpc:'2.0', id:requestId, method:'tools/call',
-      params:{name:tool, arguments:args}})
-  })
-  if (res.status === 401 || res.status === 403) throw Error('检查授权')
-  if (!res.ok) throw Error('检查端口')
-  const raw: string = await res.text()
-  const frames = /^data:/m.test(raw) ? raw.split(/\r?\n\r?\n/).map(block =>
-    block.split(/\r?\n/).filter(x => x.startsWith('data:')).map(x => x.slice(5)).join('\n')) : [raw]
-  for (const frame of frames) {
-    if (!frame.trim() || frame.trim() === '[DONE]') continue
-    const obj = JSON.parse(frame)
-    if (obj.id !== requestId) continue
+  const timeout = tool === 'test_policies' ? 20000 : 8000
+  for (let attempt=0; ; attempt++) {
+    await ensureSession(key)
+    const {res, requestId} = await post(key, 'tools/call', {name:tool, arguments:args}, timeout)
+    const obj = res.ok ? await parseRpc(res, requestId) : null
+    if (attempt===0 && sessionGone(res.status, obj)) { session = null; continue }
+    if (!res.ok) throw Error('检查端口')
+    if (!obj) throw Error('无响应')
     const result = obj.result
     if (!result || result.isError) throw Error('检查权限')
     return result.structuredContent ?? JSON.parse(result.content[0].text)
   }
-  throw Error('无响应')
 }
 
 export async function policies() {

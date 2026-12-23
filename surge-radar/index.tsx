@@ -22,6 +22,8 @@ function Setup() {
       show('已连接 Surge，Key 已保存到钥匙串。返回桌面点 ↻ 即可测速。')
     } catch (e) {
       show(e instanceof Error && e.message === '检查授权' ? '授权失败，请重新复制 MCP Key。' :
+        e instanceof Error && e.message === '握手失败' ? 'MCP 握手失败，请确认 Surge 版本支持 http-api-mcp。' :
+        e instanceof Error && e.message === '检查权限' ? 'MCP 未开启或订阅不支持（403）。' :
         e instanceof Error && e.message === '钥匙串不可用' ? '无法保存，请检查钥匙串。' :
         '连接失败，请检查 Surge 正在运行、http-api 端口 6171 且 http-api-mcp 已开启。')
     } finally { setBusy(false) }

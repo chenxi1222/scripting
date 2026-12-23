@@ -94,7 +94,7 @@ async function main() {
       read('dump_runtime_data',{type:'performance'}).catch(() => null)
     ])
   } catch(e) {
-    if (e instanceof Error && ['先运行设置','检查授权','检查权限','检查端口'].includes(e.message)) mode = e.message
+    if (e instanceof Error && ['先运行设置','检查授权','检查权限','检查端口','握手失败'].includes(e.message)) mode = e.message
   }
   if (mode === '先运行设置' || mode === '检查授权') {
     Widget.present(<VStack spacing={9} padding={12} widgetURL={setupURL} frame={{maxWidth:'infinity',maxHeight:'infinity'}}>
