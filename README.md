@@ -27,3 +27,9 @@ Surge 面板模块：显示 VPS 本月（计费周期）与今日上下行、重
 - Surge 模块一键安装：surge:///install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2Fchenxi1222%2Fscripting%2Fmain%2Fvps-traffic%2Fvps-traffic.sgmodule
 
 详细说明见 [vps-traffic/README.md](vps-traffic/README.md)。
+
+## xuipulse · XuiPulse 服务器监控
+
+Scripting 小组件：监控服务器 CPU、内存、磁盘、计费周期流量与 Xray 状态（SSH 直连或 3x-ui 面板 MCP）。基于 xiaowen13d 的 XuiPulse 修改，底部显示计费周期上下行总流量。
+
+- Scripting 一键导入：https://scripting.fun/import_scripts?urls=%5B%22https%3A%2F%2Fgithub.com%2Fchenxi1222%2Fscripting%2Ftree%2Fmain%2Fxuipulse%22%5D
