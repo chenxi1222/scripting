@@ -1,0 +1,40 @@
+{
+  "manifest": {
+    "schema": 1,
+    "id": "com.idj.pornhub",
+    "name": "Pornhub",
+    "version": "1.0.0",
+    "author": {
+      "name": "community"
+    },
+    "description": "Pornhub 热门/分类/搜索（成人内容，需代理访问）",
+    "type": "video",
+    "adult": true,
+    "minAppVersion": "1.5",
+    "entry": "main.js",
+    "permissions": {
+      "http": [
+        "*.pornhub.com"
+      ],
+      "media": [
+        "*.phncdn.com",
+        "*.pornhub.com"
+      ]
+    },
+    "capabilities": [
+      "home",
+      "category",
+      "search",
+      "detail",
+      "play"
+    ],
+    "integrity": {
+      "files": {
+        "main.js": "sha256-Ge/tyYSTTwAYr+OOI6hmWiiRnGqFmO0eYfCV6kJl7hk="
+      }
+    }
+  },
+  "files": {
+    "main.js": "// Pornhub source for iDuanJu (adult). Direct site access, no relay.\nvar BASE=\"https://www.pornhub.com\";\nvar UA=\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36\";\nvar COOKIES={age_verified:\"1\",accessAgeDisclaimerPH:\"1\",platform:\"pc\"};\nvar CATS=[\n  {id:\"o:ht\",name:\"热门\"},{id:\"o:mr\",name:\"最新\"},{id:\"o:mv\",name:\"最多观看\"},\n  {id:\"o:tr\",name:\"最高评分\"},{id:\"c:111\",name:\"日本\"},{id:\"c:1\",name:\"亚洲\"},\n  {id:\"c:86\",name:\"卡通\"},{id:\"p:/hd\",name:\"HD\"},{id:\"p:/vr\",name:\"VR\"}\n];\n\nfunction txt(v){return String(v==null?\"\":v).trim();}\nfunction decode(s){\n  return txt(s).replace(/&quot;/g,'\"').replace(/&#0?39;|&apos;/g,\"'\")\n    .replace(/&lt;/g,\"<\").replace(/&gt;/g,\">\").replace(/&nbsp;/g,\" \")\n    .replace(/&#(\\d+);/g,function(m,n){return String.fromCharCode(+n);})\n    .replace(/&#x([0-9a-f]+);/gi,function(m,n){return String.fromCharCode(parseInt(n,16));})\n    .replace(/&amp;/g,\"&\").replace(/\\s+/g,\" \").trim();\n}\nfunction stripTags(s){return decode(String(s||\"\").replace(/<[^>]+>/g,\" \"));}\nfunction attrOf(tag,name){\n  var m=String(tag||\"\").match(new RegExp(name+'\\\\s*=\\\\s*\"([^\"]*)\"',\"i\"))||\n        String(tag||\"\").match(new RegExp(name+\"\\\\s*=\\\\s*'([^']*)'\",\"i\"));\n  return m?decode(m[1]):\"\";\n}\nasync function getText(url,ref,cookies){\n  var opts={headers:{\"User-Agent\":UA,\"Accept\":\"text/html,application/json,*/*;q=0.8\",\n    \"Accept-Language\":\"en-US,en;q=0.9\",\"Referer\":ref||BASE+\"/\"},timeout:12000};\n  if(cookies)opts.cookies=cookies;\n  var r;\n  try{r=await host.http.get(url,opts);}\n  catch(e){throw host.error(\"E_NETWORK\",\"站点请求失败，请检查代理后重试\");}\n  var body=r?(r.body!=null?r.body:(r.text!=null?r.text:\"\")):\"\";\n  if(typeof body!==\"string\")body=JSON.stringify(body);\n  var st=r&&r.status?+r.status:200;\n  if(st===403||/Just a moment|challenge-platform|Attention Required/i.test(body.slice(0,4000)))\n    throw host.error(\"E_NETWORK\",\"站点被 Cloudflare 拦截（403），换代理节点后重试\");\n  if(st>=400)throw host.error(\"E_HTTP\",\"站点返回 HTTP \"+st);\n  if(!body)throw host.error(\"E_NETWORK\",\"站点返回为空\");\n  return body;\n}\n\nfunction parseList(html){\n  var items=[],seen={},parts=String(html).split(/<li(?=[^>]*pcVideoListItem)/i);\n  for(var i=1;i<parts.length;i++){\n    var card=parts[i].slice(0,6000);\n    var km=card.match(/data-video-vkey=\"([A-Za-z0-9]+)\"/)||card.match(/viewkey=([A-Za-z0-9]+)/);\n    if(!km||seen[km[1]])continue;\n    var title=\"\";\n    var tm=card.match(/<a[^>]+class=\"[^\"]*title[^\"]*\"[^>]*title=\"([^\"]+)\"/i)||\n           card.match(/<a[^>]+title=\"([^\"]{2,})\"/i)||card.match(/<img[^>]+alt=\"([^\"]+)\"/i);\n    if(tm)title=decode(tm[1]);\n    if(!title)continue;\n    var cover=\"\";\n    var attrs=[\"data-mediumthumb\",\"data-image\",\"data-src\",\"data-thumb_url\",\"src\"];\n    for(var a=0;a<attrs.length&&!cover;a++){\n      var cm=card.match(new RegExp(attrs[a]+'=\"(https?://[^\"]+)\"',\"i\"));\n      if(cm&&!/blank|placeholder/i.test(cm[1]))cover=decode(cm[1]);\n    }\n    var dm=card.match(/class=\"[^\"]*duration[^\"]*\"[^>]*>([^<]+)</i);\n    seen[km[1]]=1;\n    items.push({id:km[1],title:title.slice(0,200),cover:cover,\n      remarks:dm?decode(dm[1]):\"\",orientation:\"landscape\"});\n  }\n  host.log(\"[pornhub] cards=\"+items.length);\n  return items;\n}\nfunction listUrl(id,page){\n  page=Math.max(1,+page||1);\n  if(id.indexOf(\"c:\")===0)return BASE+\"/video?c=\"+encodeURIComponent(id.slice(2))+\"&page=\"+page;\n  if(id.indexOf(\"p:\")===0)return BASE+id.slice(2)+\"?page=\"+page;\n  var o=id.indexOf(\"o:\")===0?id.slice(2):\"ht\";\n  return BASE+\"/video?o=\"+encodeURIComponent(o)+\"&page=\"+page;\n}\nasync function listPage(id,page){\n  var html=await getText(listUrl(id,page),BASE+\"/\",COOKIES);\n  var items=parseList(html);\n  if(!items.length&&page<=1)throw host.error(\"E_PARSE\",\"列表页没有解析出条目，站点可能改版或被拦截\");\n  return {items:items,hasMore:items.length>=20};\n}\nfunction flashvars(html){\n  var at=String(html).search(/var\\s+flashvars_\\d+\\s*=/);\n  if(at<0)return null;\n  var start=String(html).indexOf(\"{\",at);\n  if(start<0)return null;\n  var depth=0,inStr=false,esc=false;\n  for(var i=start;i<html.length;i++){\n    var ch=html.charAt(i);\n    if(inStr){if(esc)esc=false;else if(ch===\"\\\\\")esc=true;else if(ch==='\"')inStr=false;continue;}\n    if(ch==='\"')inStr=true;\n    else if(ch===\"{\")depth++;\n    else if(ch===\"}\"){depth--;if(depth===0){\n      try{return JSON.parse(html.slice(start,i+1));}catch(e){return null;}\n    }}\n  }\n  return null;\n}\nasync function videoPage(viewkey){\n  var key=txt(viewkey).replace(/^.*viewkey=/,\"\").split(/[&#]/)[0];\n  if(!/^[A-Za-z0-9]+$/.test(key))throw host.error(\"E_NOT_FOUND\",\"无效的视频 id\");\n  var url=BASE+\"/view_video.php?viewkey=\"+encodeURIComponent(key);\n  var html=await getText(url,BASE+\"/\",COOKIES);\n  var fv=flashvars(html);\n  if(!fv)throw host.error(\"E_PARSE\",\"详情页没有播放信息，站点可能改版或被拦截\");\n  return {key:key,url:url,fv:fv,html:html};\n}\nexport default {\n  async home(){\n    var r=await listPage(\"o:ht\",1);\n    return {categories:CATS,items:r.items,hasMore:r.hasMore};\n  },\n  async category(args){return listPage(txt(args&&args.id)||\"o:ht\",args&&args.page);},\n  async search(args){\n    var kw=txt(args&&args.keyword),page=Math.max(1,+(args&&args.page)||1);\n    if(!kw)return {items:[],hasMore:false};\n    var html=await getText(BASE+\"/video/search?search=\"+encodeURIComponent(kw)+\"&page=\"+page,BASE+\"/\",COOKIES);\n    var items=parseList(html);\n    return {items:items,hasMore:items.length>=20};\n  },\n  async detail(args){\n    var v=await videoPage(args&&args.id);\n    var title=decode(v.fv.video_title||\"\")||v.key;\n    var dur=parseInt(v.fv.video_duration||0,10)||0;\n    return {title:title,cover:txt(v.fv.image_url||\"\"),\n      desc:dur?\"时长 \"+Math.floor(dur/60)+\":\"+(\"0\"+(dur%60)).slice(-2):\"\",\n      lines:[{name:\"播放\",episodes:[{id:v.key,name:\"正片\",duration:dur}]}]};\n  },\n  async play(args){\n    var v=await videoPage((args&&(args.episodeId||args.id))||\"\");\n    var defs=v.fv.mediaDefinitions||[],streams=[];\n    for(var i=0;i<defs.length;i++){\n      var d=defs[i];\n      if(!d||!d.videoUrl)continue;\n      if(String(d.format||\"\").toLowerCase()!==\"hls\"&&String(d.videoUrl).indexOf(\".m3u8\")<0)continue;\n      var q=d.quality;\n      if(q&&q.length&&typeof q!==\"string\")q=Math.max.apply(null,q.map(Number));\n      q=parseInt(q,10)||0;\n      streams.push({url:String(d.videoUrl),name:q?q+\"P\":\"HLS\",format:\"hls\",_q:q,\n        headers:{referer:v.url,\"user-agent\":UA}});\n    }\n    streams.sort(function(a,b){return b._q-a._q;});\n    streams.forEach(function(s){delete s._q;});\n    if(!streams.length)throw host.error(\"E_NOT_FOUND\",\"没有解析到可播放的 HLS 地址\");\n    return {streams:streams.slice(0,12)};\n  }\n};\n"
+  }
+}

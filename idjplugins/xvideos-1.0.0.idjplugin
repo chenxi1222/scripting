@@ -1,0 +1,40 @@
+{
+  "manifest": {
+    "schema": 1,
+    "id": "com.idj.xvideos",
+    "name": "Xvideos",
+    "version": "1.0.0",
+    "author": {
+      "name": "community"
+    },
+    "description": "Xvideos 热门/分类/搜索（成人内容，需代理访问）",
+    "type": "video",
+    "adult": true,
+    "minAppVersion": "1.5",
+    "entry": "main.js",
+    "permissions": {
+      "http": [
+        "*.xvideos.com"
+      ],
+      "media": [
+        "*.xvideos-cdn.com",
+        "*.xvideos.com"
+      ]
+    },
+    "capabilities": [
+      "home",
+      "category",
+      "search",
+      "detail",
+      "play"
+    ],
+    "integrity": {
+      "files": {
+        "main.js": "sha256-kNiKzw3h2ciaopIYEcndOZPhbYZJd6Bt/ARbyDL02g8="
+      }
+    }
+  },
+  "files": {
+    "main.js": "// Xvideos source for iDuanJu (adult). Direct site access, no relay.\nvar BASE=\"https://www.xvideos.com\";\nvar UA=\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36\";\nvar CATS=[\n  {id:\"/\",name:\"热门\"},{id:\"/new\",name:\"最新\"},{id:\"/best\",name:\"最佳\"},\n  {id:\"/lang/chinese\",name:\"中文\"},{id:\"/c/Asian_Woman-32\",name:\"亚洲\"},\n  {id:\"/c/Amateur-65\",name:\"业余\"},{id:\"/c/AI-239\",name:\"AI\"}\n];\n\nfunction txt(v){return String(v==null?\"\":v).trim();}\nfunction decode(s){\n  return txt(s).replace(/&quot;/g,'\"').replace(/&#0?39;|&apos;/g,\"'\")\n    .replace(/&lt;/g,\"<\").replace(/&gt;/g,\">\").replace(/&nbsp;/g,\" \")\n    .replace(/&#(\\d+);/g,function(m,n){return String.fromCharCode(+n);})\n    .replace(/&#x([0-9a-f]+);/gi,function(m,n){return String.fromCharCode(parseInt(n,16));})\n    .replace(/&amp;/g,\"&\").replace(/\\s+/g,\" \").trim();\n}\nfunction stripTags(s){return decode(String(s||\"\").replace(/<[^>]+>/g,\" \"));}\nfunction attrOf(tag,name){\n  var m=String(tag||\"\").match(new RegExp(name+'\\\\s*=\\\\s*\"([^\"]*)\"',\"i\"))||\n        String(tag||\"\").match(new RegExp(name+\"\\\\s*=\\\\s*'([^']*)'\",\"i\"));\n  return m?decode(m[1]):\"\";\n}\nasync function getText(url,ref,cookies){\n  var opts={headers:{\"User-Agent\":UA,\"Accept\":\"text/html,application/json,*/*;q=0.8\",\n    \"Accept-Language\":\"en-US,en;q=0.9\",\"Referer\":ref||BASE+\"/\"},timeout:12000};\n  if(cookies)opts.cookies=cookies;\n  var r;\n  try{r=await host.http.get(url,opts);}\n  catch(e){throw host.error(\"E_NETWORK\",\"站点请求失败，请检查代理后重试\");}\n  var body=r?(r.body!=null?r.body:(r.text!=null?r.text:\"\")):\"\";\n  if(typeof body!==\"string\")body=JSON.stringify(body);\n  var st=r&&r.status?+r.status:200;\n  if(st===403||/Just a moment|challenge-platform|Attention Required/i.test(body.slice(0,4000)))\n    throw host.error(\"E_NETWORK\",\"站点被 Cloudflare 拦截（403），换代理节点后重试\");\n  if(st>=400)throw host.error(\"E_HTTP\",\"站点返回 HTTP \"+st);\n  if(!body)throw host.error(\"E_NETWORK\",\"站点返回为空\");\n  return body;\n}\n\nfunction parseList(html){\n  var items=[],seen={};\n  var parts=String(html).split(/(?=<div[^>]*class=\"[^\"]*(?:thumb-block|frame-block)[^\"]*\")/i);\n  for(var i=1;i<parts.length;i++){\n    var card=parts[i].slice(0,5000);\n    var hm=card.match(/href=\"(\\/video\\.[^\"]+)\"/i);\n    if(!hm)continue;\n    var path=decode(hm[1]).split(\"#\")[0];\n    if(seen[path])continue;\n    var title=\"\";\n    var tm=card.match(/class=\"title\"[^>]*title=\"([^\"]+)\"/i)||\n           card.match(/class=\"title\"[^>]*>\\s*<a[^>]*title=\"([^\"]+)\"/i)||\n           card.match(/class=\"title\"[^>]*>\\s*<a[^>]*>([^<]+)</i);\n    if(tm)title=decode(tm[1]);\n    if(!title||title.length<2){\n      var slug=path.split(\"/\").pop()||\"\";\n      title=decode(slug.replace(/_/g,\" \"));\n    }\n    if(!title)continue;\n    var cover=\"\";\n    var im=card.match(/data-src=\"(https?:\\/\\/[^\"]+)\"/i);\n    if(im&&!/blank\\.gif/i.test(im[1]))cover=decode(im[1]);\n    if(!cover){\n      var jm=card.match(/sfwThumbUrl\\\\?\"\\s*:\\s*\\\\?\"(https?:[^\"]+)\"/i);\n      if(jm)cover=decode(jm[1].replace(/\\\\\\//g,\"/\"));\n    }\n    var dm=card.match(/class=\"duration\"[^>]*>([^<]+)</i);\n    var hd=card.match(/video-hd-mark[^>]*>([^<]*)/i);\n    var remarks=[hd?decode(hd[1]):\"\",dm?decode(dm[1]):\"\"].filter(Boolean).join(\" · \");\n    seen[path]=1;\n    items.push({id:path,title:title.slice(0,200),cover:cover,remarks:remarks,orientation:\"landscape\"});\n  }\n  host.log(\"[xvideos] cards=\"+items.length);\n  return items;\n}\nfunction pagePath(base,page){\n  page=Math.max(1,+page||1);\n  base=txt(base)||\"/\";\n  if(base===\"/\")return page<=1?\"/\":\"/new/\"+page;\n  if(base===\"/new\")return \"/new/\"+page;\n  return page<=1?base:base+\"/\"+(page-1);\n}\nasync function resolveBest(){\n  try{\n    var html=await getText(BASE+\"/best/\",BASE+\"/\");\n    var m=html.match(/href=\"(\\/best\\/\\d{4}-\\d{2})(?:\\/\\d+)?\"/i);\n    if(m)return m[1];\n  }catch(e){}\n  var d=new Date(),mo=d.getUTCMonth()+1;\n  return \"/best/\"+d.getUTCFullYear()+\"-\"+(mo<10?\"0\"+mo:mo);\n}\nasync function listPage(id,page){\n  var base=txt(id)||\"/\";\n  if(base===\"/best\")base=await resolveBest();\n  var html=await getText(BASE+pagePath(base,page),BASE+\"/\");\n  var items=parseList(html);\n  if(!items.length&&(+page||1)<=1)throw host.error(\"E_PARSE\",\"列表页没有解析出条目，站点可能改版或被拦截\");\n  return {items:items,hasMore:items.length>=20};\n}\nfunction videoPath(id){\n  var s=txt(id);\n  var m=s.match(/(\\/video\\.[^?#\\s]+)/);\n  if(m)return m[1];\n  if(s.charAt(0)===\"/\")return s;\n  throw host.error(\"E_NOT_FOUND\",\"无效的视频 id\");\n}\nasync function videoPage(id){\n  var path=videoPath(id),url=BASE+path;\n  var html=await getText(url,BASE+\"/\");\n  return {path:path,url:url,html:html};\n}\nfunction meta(html,prop){\n  var m=String(html).match(new RegExp('property=\"'+prop+'\"\\\\s+content=\"([^\"]*)\"',\"i\"))||\n        String(html).match(new RegExp('content=\"([^\"]*)\"\\\\s+property=\"'+prop+'\"',\"i\"));\n  return m?decode(m[1]):\"\";\n}\nexport default {\n  async home(){\n    var r=await listPage(\"/\",1);\n    return {categories:CATS,items:r.items,hasMore:r.hasMore};\n  },\n  async category(args){return listPage(args&&args.id,args&&args.page);},\n  async search(args){\n    var kw=txt(args&&args.keyword),page=Math.max(1,+(args&&args.page)||1);\n    if(!kw)return {items:[],hasMore:false};\n    var html=await getText(BASE+\"/?k=\"+encodeURIComponent(kw)+\"&p=\"+(page-1),BASE+\"/\");\n    var items=parseList(html);\n    return {items:items,hasMore:items.length>=20};\n  },\n  async detail(args){\n    var v=await videoPage(args&&args.id);\n    var title=meta(v.html,\"og:title\").replace(/\\s*-\\s*XVIDEOS\\.COM\\s*$/i,\"\");\n    if(!title){\n      var tm=v.html.match(/setVideoTitle\\(\\s*['\"]([^'\"]+)['\"]\\s*\\)/i);\n      title=tm?decode(tm[1]):v.path;\n    }\n    var dur=parseInt(meta(v.html,\"video:duration\")||0,10)||0;\n    return {title:title,cover:meta(v.html,\"og:image\"),desc:\"\",\n      lines:[{name:\"播放\",episodes:[{id:v.path,name:\"正片\",duration:dur}]}]};\n  },\n  async play(args){\n    var v=await videoPage((args&&(args.episodeId||args.id))||\"\");\n    var defs=[[\"setVideoHLS\",\"HLS\",\"hls\"],[\"setVideoUrlHigh\",\"MP4 高清\",\"mp4\"],[\"setVideoUrlLow\",\"MP4 标清\",\"mp4\"]];\n    var streams=[],seen={};\n    for(var i=0;i<defs.length;i++){\n      var m=v.html.match(new RegExp(defs[i][0]+\"\\\\(\\\\s*['\\\"]([^'\\\"]+)['\\\"]\\\\s*\\\\)\",\"i\"));\n      if(!m)continue;\n      var url=decode(m[1]);\n      if(!/^https:\\/\\//i.test(url)||seen[url])continue;\n      seen[url]=1;\n      streams.push({url:url,name:defs[i][1],format:defs[i][2],\n        headers:{referer:v.url,\"user-agent\":UA}});\n    }\n    if(!streams.length)throw host.error(\"E_NOT_FOUND\",\"没有解析到可播放地址\");\n    return {streams:streams};\n  }\n};\n"
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "manifest": {
+    "adult": true,
+    "author": {
+      "contact": "hddj.tv",
+      "name": "community"
+    },
+    "capabilities": [
+      "home",
+      "category",
+      "search",
+      "detail",
+      "play"
+    ],
+    "description": "黄豆短剧分类/搜索/详情，仅免费集可播（多为第1集）。列表经组件原代理拉取，播放直连源站 m3u8。成人内容。",
+    "entry": "main.js",
+    "id": "com.idj.hddj",
+    "minAppVersion": "1.5",
+    "name": "黄豆短剧",
+    "permissions": {
+      "http": [
+        "short.dnf.dpdns.org",
+        "hddj.tv"
+      ],
+      "media": [
+        "*.cloudfront.net",
+        "hddj.tv"
+      ]
+    },
+    "schema": 1,
+    "type": "shortdrama",
+    "version": "1.0.0",
+    "integrity": {
+      "files": {
+        "main.js": "sha256-x+xTuQPNx7mmbI9hxCNH5Ogznqdf8cfOo3Vu2xS/RuI="
+      }
+    }
+  },
+  "files": {
+    "main.js": "// 黄豆短剧（hddj.tv）：列表/详情走组件原代理 JSON，播放直连源站 m3u8。\n// 实测 2026-12-26：代理 /hddj/home|list|search|detail 200；直连\n// https://hddj.tv/play/{id}/{ep}.m3u8 200 且分片 206；代理改写的分片\n// 地址在本机出口 403，故直连排第一、代理仅作备用。仅免费集有 play_url。\nvar PROXY = 'https://short.dnf.dpdns.org';\nvar SITE = 'https://hddj.tv';\nvar UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36';\nvar CATS = [\n  ['home', '首页'], ['yuandou', '独家原创'], ['mgdj', '魔改短剧'],\n  ['ai', 'AI漫剧'], ['real', '真人短剧'], ['erciyuan', '二次元'], ['heiliao', '黑料']\n];\n\nfunction str(v) { return String(v == null ? '' : v).trim(); }\nfunction pageNo(v) { var n = parseInt(v, 10); return n > 0 ? n : 1; }\n\nasync function getJson(path) {\n  var res;\n  try {\n    res = await host.http.get(PROXY + path, {\n      headers: { 'User-Agent': UA, Accept: 'application/json, text/plain, */*' },\n      timeout: 15000\n    });\n  } catch (e) {\n    throw host.error('E_NETWORK', '黄豆列表代理请求失败：' + str(e && e.message || e));\n  }\n  if (!res || res.status < 200 || res.status >= 300) {\n    throw host.error('E_HTTP', '黄豆列表代理 HTTP ' + (res && res.status));\n  }\n  var body = res.body != null ? res.body : res.text;\n  if (typeof body === 'string') {\n    try { body = JSON.parse(body); } catch (e) {\n      throw host.error('E_PARSE', '黄豆列表代理返回非 JSON');\n    }\n  }\n  return body || {};\n}\n\nfunction toItem(b) {\n  if (!b) return null;\n  var id = str(b.book_id || b.id);\n  var title = str(b.book_title || b.title);\n  if (!id || !title) return null;\n  var cover = str(b.book_pic || b.pic || b.cover);\n  if (cover.indexOf('//') === 0) cover = 'https:' + cover;\n  var item = { id: id, title: title, orientation: 'portrait' };\n  if (/^https:\\/\\//.test(cover)) item.cover = cover;\n  return item;\n}\n\nfunction toItems(list) {\n  var out = [], seen = {};\n  (list || []).forEach(function (b) {\n    var it = toItem(b);\n    if (it && !seen[it.id]) { seen[it.id] = 1; out.push(it); }\n  });\n  return out;\n}\n\nasync function listPage(cat, page) {\n  var path = cat === 'home'\n    ? '/hddj/home?page=' + page\n    : '/hddj/list?cat=' + encodeURIComponent(cat) + '&page=' + page;\n  var j = await getJson(path);\n  var items = toItems(j.list);\n  host.log('[hddj] cat=' + cat + ' page=' + page + ' items=' + items.length);\n  return { items: items, hasMore: items.length >= 24 };\n}\n\nasync function home() {\n  var r = await listPage('home', 1);\n  return {\n    categories: CATS.map(function (c) { return { id: c[0], name: c[1] }; }),\n    items: r.items,\n    hasMore: r.hasMore\n  };\n}\n\nasync function category(args) {\n  args = args || {};\n  var cat = str(args.id) || 'home';\n  var known = CATS.some(function (c) { return c[0] === cat; });\n  if (!known) cat = 'home';\n  return listPage(cat, pageNo(args.page));\n}\n\nasync function search(args) {\n  args = args || {};\n  var kw = str(args.keyword);\n  if (!kw) return { items: [], hasMore: false };\n  var j = await getJson('/hddj/search?q=' + encodeURIComponent(kw) + '&page=' + pageNo(args.page));\n  var items = toItems(j.list);\n  host.log('[hddj] search items=' + items.length);\n  return { items: items, hasMore: items.length >= 24 };\n}\n\nasync function detail(args) {\n  var id = str(args && args.id);\n  if (!id) throw host.error('E_NOT_FOUND', '缺少剧集 id');\n  var j = await getJson('/hddj/detail?id=' + encodeURIComponent(id));\n  var eps = Array.isArray(j.episodes) ? j.episodes : [];\n  var episodes = eps.map(function (ep, i) {\n    var no = parseInt(ep && ep.serial_number, 10) || (i + 1);\n    return { id: id + ':' + no, name: '第' + no + '集', duration: 0 };\n  }).sort(function (a, b) {\n    return parseInt(a.id.split(':')[1], 10) - parseInt(b.id.split(':')[1], 10);\n  });\n  if (!episodes.length) throw host.error('E_NOT_FOUND', '该剧暂无免费集可播');\n  var total = parseInt(j.episode_count, 10) || episodes.length;\n  var free = parseInt(j.free_count, 10) || episodes.length;\n  var cover = str(j.book_pic);\n  if (cover.indexOf('//') === 0) cover = 'https:' + cover;\n  var out = {\n    title: str(j.book_title) || id,\n    desc: '共 ' + total + ' 集，免费 ' + free + ' 集（仅免费集可播）',\n    episodeLabel: '免费' + free + '集',\n    totalEps: total,\n    lines: [{ name: '黄豆', episodes: episodes }]\n  };\n  if (/^https:\\/\\//.test(cover)) out.cover = cover;\n  return out;\n}\n\nasync function play(args) {\n  args = args || {};\n  var raw = str(args.episodeId) || str(args.id);\n  var m = /^([A-Za-z0-9_-]+)(?::(\\d+))?$/.exec(raw);\n  if (!m) throw host.error('E_NOT_FOUND', '无法解析集 id：' + raw);\n  var id = m[1], ep = m[2] || '1';\n  var headers = { referer: SITE + '/', origin: SITE, 'user-agent': UA };\n  return {\n    streams: [\n      {\n        name: '直连',\n        url: SITE + '/play/' + encodeURIComponent(id) + '/' + ep + '.m3u8',\n        format: 'hls',\n        headers: headers\n      },\n      {\n        name: '备用',\n        url: PROXY + '/hddj/m3u8?id=' + encodeURIComponent(id) + '&ep=' + ep,\n        format: 'hls',\n        headers: headers\n      }\n    ]\n  };\n}\n\nexport default { home: home, category: category, search: search, detail: detail, play: play };\n"
+  }
+}

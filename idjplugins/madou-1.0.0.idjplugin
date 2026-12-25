@@ -1,0 +1,42 @@
+{
+  "manifest": {
+    "schema": 1,
+    "id": "com.idj.madou",
+    "name": "麻豆",
+    "version": "1.0.0",
+    "author": {
+      "name": "community",
+      "contact": "madou.club"
+    },
+    "description": "麻豆分类/搜索/播放（成人内容）。播放地址由源站下发，带时效。",
+    "type": "video",
+    "adult": true,
+    "minAppVersion": "1.5",
+    "entry": "main.js",
+    "permissions": {
+      "http": [
+        "madou.club",
+        "*.madou.club"
+      ],
+      "media": [
+        "madou.club",
+        "*.madou.club"
+      ]
+    },
+    "capabilities": [
+      "home",
+      "category",
+      "search",
+      "detail",
+      "play"
+    ],
+    "integrity": {
+      "files": {
+        "main.js": "sha256-N+PL2CR27DX79N15iDzkh3n8tOQm6r/r6wdWJD+Lm3w="
+      }
+    }
+  },
+  "files": {
+    "main.js": "// 麻豆 iDuanJu 插件（自写实现，接口经实测）\n// 列表为 WordPress 风格 article 卡片；播放经 dash 子域 share 页下发带 token 的 m3u8。\nvar BASE = \"https://madou.club\";\nvar UA = \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36\";\nvar CATS = [\n  { id: \"home\", name: \"最新\" },\n  { id: \"麻豆传媒\", name: \"麻豆传媒\" },\n  { id: \"hongkongdoll\", name: \"HongKongDoll\" },\n  { id: \"果冻传媒\", name: \"果冻传媒\" },\n  { id: \"蜜桃影像\", name: \"蜜桃影像\" },\n  { id: \"天美传媒\", name: \"天美传媒\" },\n  { id: \"精东影业\", name: \"精东影业\" },\n  { id: \"91制片厂\", name: \"91制片厂\" },\n  { id: \"皇家华人\", name: \"皇家华人\" },\n  { id: \"兔子先生\", name: \"兔子先生\" },\n  { id: \"星空无限传媒\", name: \"星空无限\" },\n  { id: \"爱豆\", name: \"爱豆\" },\n  { id: \"麻豆导演系列\", name: \"导演系列\" },\n  { id: \"大象传媒\", name: \"大象传媒\" },\n  { id: \"猫爪影像\", name: \"猫爪影像\" },\n  { id: \"杏吧\", name: \"杏吧\" },\n  { id: \"乐播传媒\", name: \"乐播传媒\" },\n  { id: \"psychoporntw\", name: \"PsychoPorn\" },\n  { id: \"麻豆番外篇\", name: \"番外篇\" },\n  { id: \"麻豆花絮\", name: \"花絮\" }\n];\n\nfunction s(v) { return String(v == null ? \"\" : v).trim(); }\nfunction decodeEntities(t) {\n  t = s(t);\n  t = t.replace(/&#x([0-9a-fA-F]+);/g, function (_, h) { return String.fromCharCode(parseInt(h, 16)); });\n  t = t.replace(/&#(\\d+);/g, function (_, d) { return String.fromCharCode(parseInt(d, 10)); });\n  return t.replace(/&nbsp;/g, \" \").replace(/&amp;/g, \"&\").replace(/&lt;/g, \"<\")\n    .replace(/&gt;/g, \">\").replace(/&quot;/g, '\"').replace(/&#39;|&apos;/g, \"'\")\n    .replace(/\\s+/g, \" \").trim();\n}\nfunction stripTags(t) { return decodeEntities(s(t).replace(/<[^>]+>/g, \" \")); }\nfunction abs(u) {\n  u = decodeEntities(u);\n  if (!u) return \"\";\n  if (u.indexOf(\"//\") === 0) return \"https:\" + u;\n  if (/^https?:\\/\\//i.test(u)) return u.replace(/^http:\\/\\//i, \"https://\");\n  if (u.charAt(0) === \"/\") return BASE + u;\n  return BASE + \"/\" + u;\n}\nfunction bodyOf(res) {\n  if (!res) return \"\";\n  var b = res.body != null ? res.body : (res.text != null ? res.text : res.data);\n  return typeof b === \"string\" ? b : (b == null ? \"\" : String(b));\n}\nasync function getHtml(url) {\n  var res = await host.http.get(url, {\n    headers: { \"User-Agent\": UA, \"Accept-Language\": \"zh-CN,zh;q=0.9\", Referer: BASE + \"/\" },\n    timeout: 10000\n  });\n  if (res && res.status >= 400) throw host.error(\"E_HTTP\", \"源站返回 HTTP \" + res.status);\n  var html = bodyOf(res);\n  if (!html) throw host.error(\"E_NETWORK\", \"源站返回空内容\");\n  return html;\n}\nfunction pickCover(chunk) {\n  var re = /(?:data-src|data-original|data-thumb|src)=[\"']([^\"']+)[\"']/gi, m;\n  while ((m = re.exec(chunk))) {\n    var u = m[1];\n    if (/thumb\\.png|logo\\.png|avatar|loading|placeholder/i.test(u)) continue;\n    return abs(u.replace(/-\\d+x\\d+(\\.(?:jpg|jpeg|png|webp))/i, \"$1\"));\n  }\n  return \"\";\n}\nfunction parseCards(html) {\n  var items = [], seen = {};\n  var re = /<article[^>]*class=\"[^\"]*excerpt[^\"]*\"[\\s\\S]*?<\\/article>/gi, m;\n  while ((m = re.exec(html))) {\n    var chunk = m[0];\n    var hm = chunk.match(/<a[^>]+class=\"[^\"]*thumbnail[^\"]*\"[^>]+href=[\"']([^\"']+)[\"']/i) ||\n             chunk.match(/<h2[^>]*>\\s*<a[^>]+href=[\"']([^\"']+)[\"']/i) ||\n             chunk.match(/href=[\"'](https?:\\/\\/[^\"']+\\.html)[\"']/i);\n    if (!hm) continue;\n    var link = abs(hm[1]);\n    var idm = link.match(/\\/([^\\/]+)\\.html/i);\n    if (!idm) continue;\n    var id = idm[1];\n    try { id = decodeURIComponent(id); } catch (e) {}\n    if (seen[id]) continue;\n    var tm = chunk.match(/<h2[^>]*>\\s*<a[^>]*>([\\s\\S]*?)<\\/a>/i) || chunk.match(/title=[\"']([^\"']+)[\"']/i);\n    var title = tm ? stripTags(tm[1]) : \"\";\n    if (!title) continue;\n    seen[id] = 1;\n    items.push({ id: id, title: title.slice(0, 200), cover: pickCover(chunk) });\n  }\n  host.log(\"[madou] cards=\" + items.length + \" html=\" + html.length);\n  return items;\n}\nfunction listPath(cat, page) {\n  page = Math.max(1, parseInt(page, 10) || 1);\n  if (!cat || cat === \"home\") return page <= 1 ? \"/\" : \"/page/\" + page;\n  var p = \"/category/\" + encodeURIComponent(cat);\n  if (page > 1) p += \"/page/\" + page;\n  return p;\n}\nasync function home() {\n  var html = await getHtml(BASE + \"/\");\n  return { categories: CATS, items: parseCards(html), hasMore: false };\n}\nasync function category(args) {\n  var cat = s(args && args.id) || \"home\";\n  var page = Math.max(1, parseInt(args && args.page, 10) || 1);\n  var html = await getHtml(BASE + listPath(cat, page));\n  var items = parseCards(html);\n  if (!items.length && page <= 1) throw host.error(\"E_PARSE\", \"分类页没有解析出条目，源站可能已改版\");\n  return { categories: CATS, items: items, hasMore: items.length >= 10 };\n}\nasync function search(args) {\n  var kw = s(args && args.keyword);\n  if (!kw) return { items: [], hasMore: false };\n  var page = Math.max(1, parseInt(args && args.page, 10) || 1);\n  var url = page <= 1 ? BASE + \"/?s=\" + encodeURIComponent(kw)\n                      : BASE + \"/page/\" + page + \"/?s=\" + encodeURIComponent(kw);\n  var items = parseCards(await getHtml(url));\n  return { items: items, hasMore: items.length >= 10 };\n}\nfunction detailUrl(id) { return BASE + \"/\" + encodeURIComponent(id) + \".html\"; }\nasync function detail(args) {\n  var id = s(args && args.id);\n  if (!id) throw host.error(\"E_NOT_FOUND\", \"缺少影片 id\");\n  var html = await getHtml(detailUrl(id));\n  var title = \"\";\n  var tm = html.match(/<h1[^>]*class=\"[^\"]*article-title[^\"]*\"[^>]*>([\\s\\S]*?)<\\/h1>/i) ||\n           html.match(/<h1[^>]*>([\\s\\S]*?)<\\/h1>/i) ||\n           html.match(/<title>([\\s\\S]*?)<\\/title>/i);\n  if (tm) title = stripTags(tm[1]).split(/\\s*[-|_]\\s*/)[0].trim();\n  var cover = \"\";\n  var cm = html.match(/(?:data-src|src)=[\"'](https?:\\/\\/[^\"']*\\/covers\\/[^\"']+\\.(?:jpg|jpeg|png|webp)[^\"']*)[\"']/i);\n  if (cm) cover = abs(cm[1].replace(/-\\d+x\\d+(\\.(?:jpg|jpeg|png|webp))/i, \"$1\"));\n  if (!cover) cover = pickCover(html);\n  return {\n    title: title, cover: cover, desc: \"\",\n    lines: [{ name: \"默认线路\", episodes: [{ id: id, name: \"正片\" }] }]\n  };\n}\nasync function play(args) {\n  var id = s(args && (args.episodeId || args.id));\n  if (!id) throw host.error(\"E_NOT_FOUND\", \"缺少播放 id\");\n  var html = await getHtml(detailUrl(id));\n  var sm = html.match(/https?:\\/\\/dash\\.madou\\.club\\/share\\/[A-Za-z0-9]+/i) ||\n           html.match(/https?:\\/\\/[^\"'\\s>]+\\.madou\\.[^\"'\\s>]+\\/share\\/[A-Za-z0-9]+/i);\n  if (!sm) throw host.error(\"E_PARSE\", \"详情页没有找到播放器入口，源站可能已改版\");\n  var shareUrl = sm[0].replace(/^http:\\/\\//i, \"https://\");\n  var playerHtml = await getHtml(shareUrl);\n  var m3 = playerHtml.match(/var\\s+m3u8\\s*=\\s*[\"']([^\"']+)[\"']/);\n  if (!m3) throw host.error(\"E_PARSE\", \"播放器页没有下发 m3u8 地址\");\n  var tok = playerHtml.match(/var\\s+token\\s*=\\s*[\"']([^\"']*)[\"']/);\n  var origin = (shareUrl.match(/^https?:\\/\\/[^\\/]+/i) || [\"https://dash.madou.club\"])[0];\n  var url = m3[1];\n  if (url.indexOf(\"/\") === 0) url = origin + url;\n  else if (!/^https?:\\/\\//i.test(url)) url = origin + \"/\" + url.replace(/^\\/+/, \"\");\n  if (tok && tok[1]) url += (url.indexOf(\"?\") >= 0 ? \"&\" : \"?\") + \"token=\" + tok[1];\n  url = url.replace(/^http:\\/\\//i, \"https://\");\n  return { streams: [{ url: url, name: \"默认\", format: \"hls\",\n    headers: { referer: BASE + \"/\", origin: origin, \"user-agent\": UA } }] };\n}\nexport default { home: home, category: category, search: search, detail: detail, play: play };\n"
+  }
+}

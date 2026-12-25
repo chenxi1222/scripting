@@ -1,0 +1,51 @@
+{
+  "manifest": {
+    "schema": 1,
+    "id": "com.idj.missav",
+    "name": "MissAV",
+    "version": "1.0.0",
+    "author": {
+      "name": "community",
+      "contact": "missav.media"
+    },
+    "description": "MissAV 最近更新/中文字幕/搜索/播放（成人内容）",
+    "type": "video",
+    "adult": true,
+    "minAppVersion": "1.5",
+    "entry": "main.js",
+    "permissions": {
+      "http": [
+        "missav.media",
+        "missav.fans",
+        "missav.ai",
+        "missav.ws",
+        "missav.live",
+        "*.mrst.one",
+        "*.mrstcdn.store",
+        "fourhoi.com"
+      ],
+      "media": [
+        "missav.media",
+        "missav.fans",
+        "*.mrst.one",
+        "*.mrstcdn.store",
+        "fourhoi.com"
+      ]
+    },
+    "capabilities": [
+      "home",
+      "category",
+      "search",
+      "detail",
+      "play"
+    ],
+    "integrity": {
+      "files": {
+        "main.js": "sha256-cWGgwbT66Xzffi0CFEk1maE3fSeF+KJGsz+3VW731qw="
+      }
+    }
+  },
+  "files": {
+    "main.js": "var UA = \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36\";\nfunction trim(v){return String(v==null?\"\":v).replace(/^\\s+|\\s+$/g,\"\");}\nfunction decodeEnt(s){\n  return trim(s).replace(/&amp;/g,\"&\").replace(/&quot;/g,'\"').replace(/&#0?39;|&apos;/g,\"'\")\n    .replace(/&lt;/g,\"<\").replace(/&gt;/g,\">\").replace(/&nbsp;/g,\" \")\n    .replace(/&#(\\d+);/g,function(m,n){return String.fromCharCode(parseInt(n,10));});\n}\nfunction stripTags(s){return decodeEnt(String(s||\"\").replace(/<[^>]+>/g,\" \")).replace(/\\s+/g,\" \");}\nfunction meta(html,prop){\n  var re=new RegExp('property=[\"\\']'+prop+'[\"\\']\\\\s+content=[\"\\']([^\"\\']*)[\"\\']',\"i\");\n  var m=String(html).match(re);\n  if(!m){re=new RegExp('content=[\"\\']([^\"\\']*)[\"\\']\\\\s+property=[\"\\']'+prop+'[\"\\']',\"i\");m=String(html).match(re);}\n  return m?decodeEnt(m[1]):\"\";\n}\nfunction isChallenge(status,html){\n  if(status===403||status===503){\n    if(/just a moment|attention required|challenge-platform|cf-browser-verification/i.test(html))return true;\n  }\n  return /<title>\\s*(just a moment|attention required)/i.test(html);\n}\nasync function getPage(url,referer){\n  var res;\n  try{\n    res=await host.http.get(url,{timeout:12000,headers:{\n      \"User-Agent\":UA,\n      \"Accept\":\"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8\",\n      \"Accept-Language\":\"zh-CN,zh;q=0.9,en;q=0.8\",\n      \"Referer\":referer||url\n    }});\n  }catch(e){\n    var msg=String((e&&e.message)||e||\"\");\n    if(/E_CF|cloudflare/i.test(msg))throw host.error(\"E_CF_REQUIRED\",\"站点需要 Cloudflare 验证，请按提示完成验证后重试\");\n    throw host.error(\"E_NETWORK\",\"请求站点失败：\"+msg);\n  }\n  var body=res&&(res.body!=null?res.body:(res.text!=null?res.text:res.data));\n  var html=typeof body===\"string\"?body:(body?String(body):\"\");\n  var status=(res&&res.status)||200;\n  if(isChallenge(status,html))throw host.error(\"E_CF_REQUIRED\",\"站点被 Cloudflare 拦截（HTTP \"+status+\"），请完成验证或换网络后重试\");\n  return {status:status,html:html};\n}\nfunction pageNum(p){var n=parseInt(p,10);return n>0?n:1;}\n\nvar BASES=[\"https://missav.media\",\"https://missav.fans\"];\nvar goodBase=\"\";\nvar CATS=[\n  {id:\"dm539/cn/new\",name:\"最近更新\"},\n  {id:\"dm278/cn/chinese-subtitle\",name:\"中文字幕\"},\n  {id:\"dm632/cn/release\",name:\"日本AV\"},\n  {id:\"dm816/cn/uncensored-leak\",name:\"无码流出\"},\n  {id:\"dm473/cn/fc2\",name:\"FC2\"},\n  {id:\"dm63/cn/madou\",name:\"麻豆传媒\"}\n];\nfunction parseCards(html){\n  var items=[],seen={};\n  var re=/<a[^>]+class=\"[^\"]*text-secondary[^\"]*\"[^>]*href=\"([^\"]+)\"[^>]*>([\\s\\S]*?)<\\/a>/gi;\n  var m;\n  while((m=re.exec(html))){\n    var href=m[1];\n    var cm=href.match(/\\/cn\\/([a-z0-9][a-z0-9\\-_]*)/i);\n    if(!cm)continue;\n    var code=cm[1].toLowerCase();\n    if(/^(search|new|chinese-subtitle|release)$/.test(code))continue;\n    if(seen[code])continue;\n    var title=stripTags(m[2]);\n    if(!title)continue;\n    seen[code]=1;\n    var before=html.slice(Math.max(0,m.index-2500),m.index);\n    var covers=before.match(/https:\\/\\/[a-z0-9.\\-]*mrstcdn\\.store\\/[^\"'\\s]+\\/cover-[a-z]\\.jpg/gi)||[];\n    var dur=before.match(/>\\s*(\\d{1,2}:\\d{2}:\\d{2}|\\d{1,2}:\\d{2})\\s*</g);\n    items.push({\n      id:code,\n      title:title.slice(0,200),\n      cover:covers.length?covers[covers.length-1]:\"\",\n      remarks:dur?dur[dur.length-1].replace(/[<>\\s]/g,\"\"):\"\",\n      orientation:\"landscape\"\n    });\n  }\n  return items;\n}\nasync function fetchFirst(path,needCards){\n  var bases=goodBase?[goodBase].concat(BASES):BASES;\n  var lastErr=null;\n  for(var i=0;i<bases.length;i++){\n    var base=bases[i];\n    if(i>0&&base===bases[0])continue;\n    try{\n      var r=await getPage(base+\"/\"+path,base+\"/\");\n      if(r.status>=400){lastErr=host.error(\"E_HTTP\",\"站点返回 HTTP \"+r.status);continue;}\n      if(needCards&&!parseCards(r.html).length){lastErr=host.error(\"E_PARSE\",\"列表页没有解析出条目\");continue;}\n      goodBase=base;\n      return {base:base,html:r.html};\n    }catch(e){lastErr=e;}\n  }\n  throw lastErr||host.error(\"E_NETWORK\",\"MissAV 镜像均不可用\");\n}\nasync function loadList(endpoint,page){\n  var path=endpoint+(page>1?\"?page=\"+page:\"\");\n  var r=await fetchFirst(path,page===1);\n  var items=parseCards(r.html);\n  host.log(\"[missav] base=\"+r.base+\" cards=\"+items.length);\n  return {items:items,hasMore:items.length>=10};\n}\nasync function home(){\n  var r=await loadList(CATS[0].id,1);\n  return {categories:CATS,items:r.items,hasMore:r.hasMore};\n}\nasync function category(args){\n  args=args||{};\n  return loadList(trim(args.id)||CATS[0].id,pageNum(args.page));\n}\nasync function search(args){\n  args=args||{};\n  var kw=trim(args.keyword);\n  if(!kw)return {items:[],hasMore:false};\n  var page=pageNum(args.page);\n  var path=\"cn/search/\"+encodeURIComponent(kw)+(page>1?\"?page=\"+page:\"\");\n  var r=await fetchFirst(path,false);\n  var items=parseCards(r.html);\n  return {items:items,hasMore:items.length>=10};\n}\nfunction codeOf(id){\n  var s=trim(id).toLowerCase();\n  var m=s.match(/\\/cn\\/([a-z0-9][a-z0-9\\-_]*)/);\n  if(m)return m[1];\n  return s.replace(/[^a-z0-9\\-_]/g,\"\");\n}\nasync function detail(args){\n  var code=codeOf(args&&args.id);\n  if(!code)throw host.error(\"E_NOT_FOUND\",\"无效的番号\");\n  var r=await fetchFirst(\"cn/\"+code,false);\n  var title=meta(r.html,\"og:title\")||code.toUpperCase();\n  var cover=meta(r.html,\"og:image\");\n  var desc=meta(r.html,\"og:description\");\n  return {\n    title:title.slice(0,200),cover:cover,desc:desc,\n    lines:[{name:\"MissAV\",episodes:[{id:code,name:\"正片\"}]}]\n  };\n}\nfunction unpackPackerText(html){\n  var out=[];\n  var re=/eval\\s*\\(\\s*function\\s*\\(\\s*p\\s*,\\s*a\\s*,\\s*c\\s*,\\s*k\\s*,\\s*e\\s*,\\s*d\\s*\\)[\\s\\S]+?\\}\\s*\\(\\s*'([\\s\\S]+?)'\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*'([\\s\\S]+?)'\\s*\\.split/g;\n  var m;\n  while((m=re.exec(html))){\n    try{\n      var p=m[1].replace(/\\\\'/g,\"'\");\n      var radix=parseInt(m[2],10),count=parseInt(m[3],10);\n      var words=m[4].split(\"|\");\n      for(var i=count-1;i>=0;i--){\n        if(words[i]){\n          var key=i.toString(radix);\n          p=p.replace(new RegExp(\"\\\\b\"+key+\"\\\\b\",\"g\"),words[i]);\n        }\n      }\n      out.push(p);\n    }catch(e){}\n  }\n  return out.join(\"\\n\");\n}\nfunction extractStreams(html,referer){\n  var text=String(html).replace(/\\\\\\//g,\"/\")+\"\\n\"+unpackPackerText(html);\n  var urls=text.match(/https:\\/\\/[a-z0-9.\\-]*surrit\\.[^\"'\\s\\\\]+\\/[a-f0-9\\-]+\\/[^\"'\\s\\\\]*\\.m3u8/gi)||[];\n  var seen={},streams=[];\n  var order=[/playlist\\.m3u8/i,/1080p/i,/720p/i,/480p/i,/360p/i];\n  for(var o=0;o<order.length;o++){\n    for(var i=0;i<urls.length;i++){\n      var u=urls[i];\n      if(seen[u]||!order[o].test(u))continue;\n      seen[u]=1;\n      var q=u.match(/(1080|720|480|360)p/i);\n      streams.push({url:u,name:q?q[1]+\"P\":\"自动\",format:\"hls\",\n        headers:{referer:referer,\"user-agent\":UA}});\n    }\n  }\n  return streams.slice(0,6);\n}\nasync function play(args){\n  var code=codeOf((args&&(args.episodeId||args.id))||\"\");\n  if(!code)throw host.error(\"E_NOT_FOUND\",\"无效的番号\");\n  var r=await fetchFirst(\"cn/\"+code,false);\n  var referer=r.base+\"/cn/\"+code;\n  var streams=extractStreams(r.html,referer);\n  if(!streams.length)throw host.error(\"E_PARSE\",\"详情页没有解析到 HLS 播放地址\");\n  return {streams:streams};\n}\nexport default {home:home,category:category,search:search,detail:detail,play:play};\n"
+  }
+}

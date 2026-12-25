@@ -1,0 +1,40 @@
+{
+  "manifest": {
+    "schema": 1,
+    "id": "com.idj.fwd.huangguo",
+    "name": "黄果短剧",
+    "version": "1.0.0",
+    "author": {
+      "name": "community",
+      "contact": "huangguoai.com"
+    },
+    "description": "黄果短剧分类、搜索与分集播放（由 Forward 组件接口改写）",
+    "type": "shortdrama",
+    "adult": true,
+    "minAppVersion": "1.5",
+    "entry": "main.js",
+    "permissions": {
+      "http": [
+        "huangguoai.com"
+      ],
+      "media": [
+        "*.bnghgs.cn"
+      ]
+    },
+    "capabilities": [
+      "home",
+      "category",
+      "search",
+      "detail",
+      "play"
+    ],
+    "integrity": {
+      "files": {
+        "main.js": "sha256-t7TTpeS3dhDFqeG/3iWkwiRLUTH8oqStOYcdpjuu9IM="
+      }
+    }
+  },
+  "files": {
+    "main.js": "// 黄果短剧：JSON 接口；分类除热门/最新/排行榜外，其余按标签搜索并本地过滤。\n// 封面为密文图床（pic.* /upload_01/），宿主图片管线会自动解密，不走第三方代理。\nvar BASE = 'https://huangguoai.com';\nvar UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';\nvar TAG_CATS = ['AI换脸', 'AI魔改', '短剧', '漫剧', '都市', '现代', '校园', '乡村', '古风',\n  '穿越', '重生', '系统', '修仙', '后宫', '赘婿', '逆袭', '霸总', '豪门', '甜宠', '虐恋',\n  '熟女', '人妻', '黑丝', '办公室'];\nvar CATS = [{ id: 'hot', name: '热门' }, { id: 'new', name: '最新' }, { id: 'rank', name: '排行榜' }]\n  .concat(TAG_CATS.map(function (t) { return { id: 'tag:' + t, name: t }; }));\n\nfunction txt(v) { return v == null ? '' : String(v).trim(); }\nfunction parseBody(res) {\n  if (!res) return null;\n  var b = res.body != null ? res.body : (res.text != null ? res.text : res.data);\n  if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } }\n  return b;\n}\nfunction qs(obj) {\n  var parts = [];\n  for (var k in obj) {\n    if (obj[k] == null || obj[k] === '') continue;\n    parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(String(obj[k])));\n  }\n  return parts.length ? '?' + parts.join('&') : '';\n}\nasync function req(method, path, body) {\n  var opts = {\n    url: BASE + path, method: method, timeout: 15000,\n    headers: { Accept: 'application/json', 'User-Agent': UA, Referer: BASE + '/', Origin: BASE }\n  };\n  if (method === 'POST') {\n    opts.bodyType = 'json';\n    opts.body = JSON.stringify(body || {});\n    opts.headers['Content-Type'] = 'application/json';\n  }\n  var res = await host.http.request(opts);\n  if (res && res.status >= 400) throw host.error('E_HTTP', '黄果接口返回 HTTP ' + res.status);\n  var d = parseBody(res);\n  if (!d) throw host.error('E_NETWORK', '黄果接口没有返回数据');\n  return d.data != null ? d.data : d;\n}\nfunction absCover(u) {\n  u = txt(u);\n  if (!u) return '';\n  if (/^https?:\\/\\//i.test(u)) return u;\n  if (u.indexOf('//') === 0) return 'https:' + u;\n  return BASE + (u.charAt(0) === '/' ? '' : '/') + u;\n}\nfunction toItem(it) {\n  if (!it) return null;\n  var id = txt(it.id != null ? it.id : (it.video_id != null ? it.video_id : it.vod_id));\n  var title = txt(it.title || it.vod_name || it.name);\n  if (!id || !title) return null;\n  var count = Number(it.episode_count || it.total_episodes) || 0;\n  return {\n    id: id, title: title, cover: absCover(it.cover || it.vod_pic || it.pic),\n    remarks: count ? ((it.is_finished ? '全' : '更新至') + count + '集') : '',\n    episodeCount: count || undefined,\n    tags: Array.isArray(it.tags) ? it.tags.slice(0, 6) : [],\n    rank: Number(it.rank) || undefined,\n    orientation: 'landscape'\n  };\n}\nfunction mapItems(arr) {\n  var out = [], seen = {};\n  (arr || []).forEach(function (it) {\n    var item = toItem(it);\n    if (item && !seen[item.id]) { seen[item.id] = 1; out.push(item); }\n  });\n  return out;\n}\nasync function searchPage(kw, page) {\n  var d = await req('GET', '/api/search' + qs({ q: kw, page: page }));\n  var items = Array.isArray(d && d.items) ? d.items : [];\n  var pg = (d && d.pagination) || {};\n  return { raw: items, hasMore: page < (Number(pg.pages) || page) };\n}\nasync function loadList(catId, page) {\n  if (catId === 'rank') {\n    var rank = await req('GET', '/api/ranks/hot' + qs({ page: page }));\n    var rankItems = mapItems(rank && rank.items);\n    return { items: rankItems, hasMore: rankItems.length >= 20 };\n  }\n  if (catId.indexOf('tag:') === 0) {\n    var tag = catId.slice(4);\n    var collected = [], seen = {}, hasMore = false, fallback = [];\n    for (var p = page; p <= page + 2 && collected.length < 24; p++) {\n      var out = await searchPage(tag, p);\n      hasMore = out.hasMore;\n      if (!out.raw.length) break;\n      if (p === page) fallback = mapItems(out.raw);\n      out.raw.forEach(function (it) {\n        var tags = Array.isArray(it.tags) ? it.tags : [];\n        if (tags.indexOf(tag) < 0 && txt(it.title).indexOf(tag) !== 0) return;\n        var item = toItem(it);\n        if (item && !seen[item.id]) { seen[item.id] = 1; collected.push(item); }\n      });\n    }\n    // 个别标签搜索结果不带该标签（如漫剧），退回搜索结果本身而不是空列表。\n    if (!collected.length) collected = fallback;\n    return { items: collected.slice(0, 24), hasMore: hasMore };\n  }\n  var sort = catId === 'new' ? 'new' : 'hot';\n  var d = await req('GET', '/api/videos' + qs({ page: page, size: 24, sort: sort }));\n  var items = mapItems(d && d.items);\n  var pg = (d && d.pagination) || {};\n  return { items: items, hasMore: pg.pages ? page < Number(pg.pages) : items.length >= 24 };\n}\n\nexport default {\n  async home() {\n    var out = await loadList('hot', 1);\n    return { categories: CATS, items: out.items, hasMore: out.hasMore };\n  },\n  async category(args) {\n    var page = Math.max(1, Number(args && args.page) || 1);\n    var out = await loadList(txt(args && args.id) || 'hot', page);\n    return { categories: CATS, items: out.items, hasMore: out.hasMore };\n  },\n  async search(args) {\n    var kw = txt(args && args.keyword);\n    if (!kw) return { items: [], hasMore: false };\n    var page = Math.max(1, Number(args && args.page) || 1);\n    var out = await searchPage(kw, page);\n    return { items: mapItems(out.raw), hasMore: out.hasMore };\n  },\n  async detail(args) {\n    var id = txt(args && args.id).split(':')[0];\n    if (!/^\\d+$/.test(id)) throw host.error('E_NOT_FOUND', '缺少剧目 id');\n    var d = await req('GET', '/api/videos/' + encodeURIComponent(id));\n    var rawEps = Array.isArray(d && d.episodes) ? d.episodes : [];\n    var eps = rawEps.map(function (ep, i) {\n      var n = Number(ep.ep_num || ep.episode) || (i + 1);\n      return { id: id + ':' + n, name: '第' + n + '集', duration: Number(ep.duration) || 0, _n: n };\n    }).sort(function (a, b) { return a._n - b._n; });\n    eps.forEach(function (e) { delete e._n; });\n    if (!eps.length) eps = [{ id: id + ':1', name: '第1集', duration: 0 }];\n    return {\n      title: txt(d && d.title) || id,\n      cover: absCover(d && d.cover),\n      desc: txt(d && d.description),\n      tags: Array.isArray(d && d.tags) ? d.tags.slice(0, 8) : [],\n      episodeLabel: '共' + eps.length + '集',\n      lines: [{ name: '黄果', episodes: eps }]\n    };\n  },\n  async play(args) {\n    var parts = txt(args && (args.episodeId || args.id)).split(':');\n    var id = txt(parts[0]);\n    var n = Math.max(1, Number(parts[1]) || 1);\n    if (!/^\\d+$/.test(id)) throw host.error('E_NOT_FOUND', '缺少剧目 id');\n    var d = await req('POST', '/api/videos/' + encodeURIComponent(id) + '/episodes/' + n + '/playback', {});\n    var streams = (d && d.streams) || {};\n    var urls = [];\n    [streams.main, streams.hevc, streams.backup, d && d.video_url, d && d.url].forEach(function (u) {\n      u = txt(u);\n      if (u && urls.indexOf(u) < 0) urls.push(u);\n    });\n    if (!urls.length) throw host.error('E_PARSE', '黄果未返回播放地址（第' + n + '集）');\n    return {\n      streams: urls.slice(0, 3).map(function (u, i) {\n        return {\n          url: u, name: i === 0 ? '默认' : '线路' + (i + 1),\n          format: /\\.m3u8(\\?|$)/i.test(u) ? 'hls' : 'mp4',\n          headers: { referer: BASE + '/', 'user-agent': UA, origin: BASE }\n        };\n      })\n    };\n  }\n};\n"
+  }
+}

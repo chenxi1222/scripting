@@ -1,0 +1,212 @@
+{
+  "name": "宝宝巴士乐园插件",
+  "plugins": [
+    {
+      "id": "com.idj.crdj91",
+      "name": "91成人短剧",
+      "version": "1.0.0",
+      "type": "shortdrama",
+      "adult": true,
+      "description": "91crdj 成人短剧/漫剧/真人剧/视频，成人内容。封面经作者解密代理显示。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/crdj91-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.flickreels",
+      "name": "FlickReels",
+      "version": "1.0.0",
+      "type": "shortdrama",
+      "adult": false,
+      "description": "FlickReels 海外短剧（繁体中文），仅免费集，锁定集需在原站购买。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/flickreels-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.reelshort",
+      "name": "ReelShort",
+      "version": "1.0.0",
+      "type": "shortdrama",
+      "adult": false,
+      "description": "ReelShort 海外短剧，官网直连，仅免费集。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/reelshort-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.vigloo",
+      "name": "Vigloo",
+      "version": "1.0.0",
+      "type": "shortdrama",
+      "adult": false,
+      "description": "Vigloo 海外短剧，官网 API 直连，仅免费集。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/vigloo-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.fwd.chengguo",
+      "name": "橙果短剧",
+      "version": "1.0.0",
+      "type": "shortdrama",
+      "adult": true,
+      "description": "橙果短剧分类、搜索与分集播放（由 Forward 组件接口改写）",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/chengguo-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.hema",
+      "name": "河马短剧",
+      "version": "1.0.0",
+      "type": "shortdrama",
+      "adult": false,
+      "description": "河马剧场分类/搜索/详情与分集播放，游客会话自动建立，默认 720P 直链。付费/会员集不提供。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/hema-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.fwd.jinguo",
+      "name": "禁果短剧",
+      "version": "1.0.0",
+      "type": "shortdrama",
+      "adult": true,
+      "description": "禁果短剧分类、搜索与分集播放（由 Forward 组件接口改写）",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/jinguo-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.huangju",
+      "name": "红果黄剧",
+      "version": "1.0.0",
+      "type": "shortdrama",
+      "adult": true,
+      "description": "红果黄剧（huangju.net，非红果官方）热门/最新/分类/搜索与分集播放。播放取源站 CloudFront 签名并内联子清单。含成人分类。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/huangju-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.fwd.yeguo",
+      "name": "野果短剧",
+      "version": "1.0.0",
+      "type": "shortdrama",
+      "adult": true,
+      "description": "野果短剧分类、搜索与分集播放（由 Forward 组件接口改写）",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/yeguo-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.fwd.huangguo",
+      "name": "黄果短剧",
+      "version": "1.0.0",
+      "type": "shortdrama",
+      "adult": true,
+      "description": "黄果短剧分类、搜索与分集播放（由 Forward 组件接口改写）",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/huangguo-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.hddj",
+      "name": "黄豆短剧",
+      "version": "1.0.0",
+      "type": "shortdrama",
+      "adult": true,
+      "description": "黄豆短剧分类/搜索/详情，仅免费集可播（多为第1集）。列表经组件原代理拉取，播放直连源站 m3u8。成人内容。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/hddj-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.av123",
+      "name": "123AV",
+      "version": "1.0.0",
+      "type": "video",
+      "adult": true,
+      "description": "123AV 新发布/热门/最近/有码/无码与搜索，详情多线路取流。源站线路域名会轮换，未声明域名首次会弹窗授权。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/123av-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.x134",
+      "name": "134X",
+      "version": "1.0.0",
+      "type": "video",
+      "adult": true,
+      "description": "134X 热门/精选/搜索，X 视频多档直链播放。列表封面需逐条补详情页，首屏稍慢。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/134x-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.cg57",
+      "name": "57吃瓜",
+      "version": "1.0.0",
+      "type": "video",
+      "adult": true,
+      "description": "57吃瓜 热门/今日吃瓜/网红黑料等分类与搜索，多集事件按集播放。源站响应偏慢，分类只有一页。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/57chigua-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.porn91",
+      "name": "91Porn",
+      "version": "1.0.0",
+      "type": "video",
+      "adult": true,
+      "description": "91Porn 分类/搜索/直链播放。详情页有 Cloudflare 验证，首次打开可能需要过验证；列表标题为站点截断版。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/91porn-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.cartoonporno",
+      "name": "Cartoonporno",
+      "version": "1.0.0",
+      "type": "video",
+      "adult": true,
+      "description": "Cartoonporno 分类/搜索/播放（成人内容）",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/cartoonporno-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.missav",
+      "name": "MissAV",
+      "version": "1.0.0",
+      "type": "video",
+      "adult": true,
+      "description": "MissAV 最近更新/中文字幕/搜索/播放（成人内容）",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/missav-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.pornhub",
+      "name": "Pornhub",
+      "version": "1.0.0",
+      "type": "video",
+      "adult": true,
+      "description": "Pornhub 热门/分类/搜索（成人内容，需代理访问）",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/pornhub-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.xvideos",
+      "name": "Xvideos",
+      "version": "1.0.0",
+      "type": "video",
+      "adult": true,
+      "description": "Xvideos 热门/分类/搜索（成人内容，需代理访问）",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/xvideos-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.rou07",
+      "name": "肉视频",
+      "version": "1.0.0",
+      "type": "video",
+      "adult": true,
+      "description": "肉视频分类/搜索/播放（Forward 组件转换）",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/rou07-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.huadu",
+      "name": "花都影院",
+      "version": "1.0.0",
+      "type": "video",
+      "adult": true,
+      "description": "花都影院分类/搜索/播放（成人内容）。线路域名可能更换，播放地址由源站下发。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/huadu-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.mitao",
+      "name": "蜜桃",
+      "version": "1.0.0",
+      "type": "video",
+      "adult": true,
+      "description": "蜜桃视频/短剧/动漫/国产/黑料/直播分类、搜索与播放（成人内容）。会员锁定内容不解锁。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/mitao-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.madou",
+      "name": "麻豆",
+      "version": "1.0.0",
+      "type": "video",
+      "adult": true,
+      "description": "麻豆分类/搜索/播放（成人内容）。播放地址由源站下发，带时效。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/madou-1.0.0.idjplugin"
+    }
+  ]
+}

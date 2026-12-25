@@ -1,0 +1,41 @@
+{
+  "manifest": {
+    "schema": 1,
+    "id": "com.idj.rou07",
+    "name": "肉视频",
+    "version": "1.0.0",
+    "author": {
+      "name": "community"
+    },
+    "description": "肉视频分类/搜索/播放（Forward 组件转换）",
+    "type": "video",
+    "adult": true,
+    "minAppVersion": "1.5",
+    "entry": "main.js",
+    "permissions": {
+      "http": [
+        "rou07.com",
+        "roiu.uou.qzz.io"
+      ],
+      "media": [
+        "*.vcwinford.cc",
+        "rou07.com"
+      ]
+    },
+    "capabilities": [
+      "home",
+      "category",
+      "search",
+      "detail",
+      "play"
+    ],
+    "integrity": {
+      "files": {
+        "main.js": "sha256-OAjN8SqOFoCVQHhXXES6mbPy2kYyiVYl7ezxl8T5zao="
+      }
+    }
+  },
+  "files": {
+    "main.js": "const BASE='https://rou07.com';\nconst PROXY='https://roiu.uou.qzz.io';\nconst UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36';\nconst CATS=[{id:'home',name:'首页推荐'},{id:'series',name:'AI短剧'},{id:'tag:國產AV',name:'国产AV'},{id:'tag:探花',name:'探花'},{id:'tag:自拍流出',name:'自拍流出'},{id:'tag:OnlyFans',name:'OnlyFans'},{id:'tag:日本',name:'日本'}];\nfunction t(v){return String(v==null?'':v).trim();}\nasync function fetchHtml(url){\n  const r=await host.http.request({url:url,headers:{'User-Agent':UA,'Accept-Language':'zh-CN,zh;q=0.9',Referer:BASE+'/'},timeout:15000});\n  const html=(r&&(r.body||r.text))||'';\n  if(!html||html.length<500)throw host.error('E_NETWORK','肉视频站点无响应');\n  return html;\n}\nfunction parseMovies(html){\n  const out=[];const seen={};\n  let m;\n  const re=/id:\"([a-z0-9]{15,})\"(?:,vid:null|,isEpisode:![01])[\\s\\S]{0,1500}?coverImageUrl:\"(https:\\/\\/[^\"]+)\"/g;\n  while((m=re.exec(html))){\n    const chunk=m[0];\n    if(/firstEpisodeId:|episodeCount:|totalEpisodes:/.test(chunk))continue;\n    if(seen[m[1]])continue;seen[m[1]]=1;\n    const title=t((chunk.match(/nameZh:\"([^\"]*)\"/)||[])[1])||t((chunk.match(/name:\"([^\"]*)\"/)||[])[1])||m[1];\n    out.push({id:'movie:'+m[1],title:title.slice(0,200),cover:m[2]});\n    if(out.length>=48)break;\n  }\n  return out;\n}\nfunction parseSeries(html){\n  const out=[];const seen={};\n  let m;\n  const re=/nameZh:\"([^\"]*)\"[\\s\\S]{0,180}?firstEpisodeId:\"([a-z0-9]+)\"/g;\n  while((m=re.exec(html))){\n    if(seen[m[2]])continue;seen[m[2]]=1;\n    const chunk=html.substring(Math.max(0,m.index-800),m.index+300);\n    const pic=(chunk.match(/coverImageUrl:\"(https:\\/\\/[^\"]+)\"/)||[])[1]||'';\n    const ec=chunk.match(/episodeCount:(\\d+)/);\n    out.push({id:'series:'+m[2],title:t(m[1]).slice(0,200)||m[2],cover:pic,remarks:ec?('全'+ec[1]+'集'):''});\n    if(out.length>=48)break;\n  }\n  return out;\n}\nasync function home(){\n  const html=await fetchHtml(BASE+'/home');\n  let items=parseMovies(html);\n  if(items.length<8)items=items.concat(parseSeries(html)).slice(0,48);\n  return {categories:CATS,items:items,hasMore:false};\n}\nasync function category(p){\n  const id=t(p&&p.id)||'home';const page=parseInt(p&&p.page,10)||1;\n  if(id==='home'||id==='series'){\n    if(page>1)return {items:[],hasMore:false};\n    const html=await fetchHtml(BASE+'/home');\n    return {items:id==='series'?parseSeries(html):parseMovies(html),hasMore:false};\n  }\n  if(id.indexOf('tag:')===0){\n    const tag=id.slice(4);\n    let url=BASE+'/t/'+encodeURIComponent(tag)+(page>1?'?page='+page:'');\n    let items=parseMovies(await fetchHtml(url));\n    if(!items.length&&page===1){items=parseMovies(await fetchHtml(BASE+'/t/'+tag));}\n    return {items:items,hasMore:items.length>=20};\n  }\n  return {items:[],hasMore:false};\n}\nasync function search(p){\n  const kw=t(p&&p.keyword);const page=parseInt(p&&p.page,10)||1;\n  if(!kw)return {items:[],hasMore:false};\n  const html=await fetchHtml(BASE+'/search?q='+encodeURIComponent(kw)+(page>1?'&page='+page:''));\n  const items=parseMovies(html).concat(parseSeries(html)).slice(0,48);\n  return {items:items,hasMore:items.length>=20};\n}\nasync function detail(p){\n  const raw=t(p&&p.id);\n  const kind=raw.indexOf('series:')===0?'series':'movie';\n  const id=raw.replace(/^(movie|series):/,'');\n  if(!id)throw host.error('E_NOT_FOUND','缺少视频 id');\n  const html=await fetchHtml(BASE+'/v/'+id);\n  const eps=[];const seen={};let m;\n  const epRe=/id:\"([a-z0-9]{15,})\",name:\"([^\"]*)\",episode:(\\d+)/g;\n  while((m=epRe.exec(html))){\n    if(seen[m[1]])continue;seen[m[1]]=1;\n    eps.push({id:m[1],name:'第'+m[3]+'集',ep:parseInt(m[3],10)||0});\n  }\n  eps.sort((a,b)=>a.ep-b.ep);\n  let title=t((html.match(/property=\"og:title\"\\s+content=\"([^\"]+)\"/i)||[])[1])||t((html.match(/<title>([^<]+)/i)||[])[1]);\n  title=title.replace(/\\s*-\\s*肉視頻.*$/i,'').replace(/\\s*-\\s*rou07.*$/i,'');\n  const cover=t((html.match(/property=\"og:image\"\\s+content=\"([^\"]+)\"/i)||[])[1])||t((html.match(/coverImageUrl:\"(https:\\/\\/[^\"]+)\"/)||[])[1]);\n  const episodes=(kind==='series'&&eps.length>1)?eps.map(e=>({id:e.id,name:e.name})):[{id:id,name:'正片'}];\n  return {title:title||id,cover:cover,lines:[{name:'肉视频',episodes:episodes}]};\n}\nasync function play(p){\n  const id=t(p&&p.episodeId).replace(/^(movie|series):/,'');\n  if(!id)throw host.error('E_NOT_FOUND','缺少播放 id');\n  const headers={referer:BASE+'/v/'+id,'user-agent':UA,origin:BASE};\n  return {streams:[\n    {url:PROXY+'/hls?id='+encodeURIComponent(id),name:'HLS',format:'hls',headers:headers},\n    {url:BASE+'/api/hls/'+id,name:'直连',format:'hls',headers:headers}\n  ]};\n}\nexport default {home:home,category:category,search:search,detail:detail,play:play};\n"
+  }
+}

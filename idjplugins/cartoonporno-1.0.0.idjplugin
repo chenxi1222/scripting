@@ -1,0 +1,44 @@
+{
+  "manifest": {
+    "schema": 1,
+    "id": "com.idj.cartoonporno",
+    "name": "Cartoonporno",
+    "version": "1.0.0",
+    "author": {
+      "name": "community",
+      "contact": "www.cartoonporno.cc"
+    },
+    "description": "Cartoonporno 分类/搜索/播放（成人内容）",
+    "type": "video",
+    "adult": true,
+    "minAppVersion": "1.5",
+    "entry": "main.js",
+    "permissions": {
+      "http": [
+        "www.cartoonporno.cc",
+        "cartoonporno.cc",
+        "*.vcwinford.cc"
+      ],
+      "media": [
+        "www.cartoonporno.cc",
+        "cartoonporno.cc",
+        "*.vcwinford.cc"
+      ]
+    },
+    "capabilities": [
+      "home",
+      "category",
+      "search",
+      "detail",
+      "play"
+    ],
+    "integrity": {
+      "files": {
+        "main.js": "sha256-tOUUf5cLB7NtJCtBUgWJ93Oxpbf2McKZxQQW2I13TBA="
+      }
+    }
+  },
+  "files": {
+    "main.js": "var UA = \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36\";\nfunction trim(v){return String(v==null?\"\":v).replace(/^\\s+|\\s+$/g,\"\");}\nfunction decodeEnt(s){\n  return trim(s).replace(/&amp;/g,\"&\").replace(/&quot;/g,'\"').replace(/&#0?39;|&apos;/g,\"'\")\n    .replace(/&lt;/g,\"<\").replace(/&gt;/g,\">\").replace(/&nbsp;/g,\" \")\n    .replace(/&#(\\d+);/g,function(m,n){return String.fromCharCode(parseInt(n,10));});\n}\nfunction stripTags(s){return decodeEnt(String(s||\"\").replace(/<[^>]+>/g,\" \")).replace(/\\s+/g,\" \");}\nfunction meta(html,prop){\n  var re=new RegExp('property=[\"\\']'+prop+'[\"\\']\\\\s+content=[\"\\']([^\"\\']*)[\"\\']',\"i\");\n  var m=String(html).match(re);\n  if(!m){re=new RegExp('content=[\"\\']([^\"\\']*)[\"\\']\\\\s+property=[\"\\']'+prop+'[\"\\']',\"i\");m=String(html).match(re);}\n  return m?decodeEnt(m[1]):\"\";\n}\nfunction isChallenge(status,html){\n  if(status===403||status===503){\n    if(/just a moment|attention required|challenge-platform|cf-browser-verification/i.test(html))return true;\n  }\n  return /<title>\\s*(just a moment|attention required)/i.test(html);\n}\nasync function getPage(url,referer){\n  var res;\n  try{\n    res=await host.http.get(url,{timeout:12000,headers:{\n      \"User-Agent\":UA,\n      \"Accept\":\"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8\",\n      \"Accept-Language\":\"zh-CN,zh;q=0.9,en;q=0.8\",\n      \"Referer\":referer||url\n    }});\n  }catch(e){\n    var msg=String((e&&e.message)||e||\"\");\n    if(/E_CF|cloudflare/i.test(msg))throw host.error(\"E_CF_REQUIRED\",\"站点需要 Cloudflare 验证，请按提示完成验证后重试\");\n    throw host.error(\"E_NETWORK\",\"请求站点失败：\"+msg);\n  }\n  var body=res&&(res.body!=null?res.body:(res.text!=null?res.text:res.data));\n  var html=typeof body===\"string\"?body:(body?String(body):\"\");\n  var status=(res&&res.status)||200;\n  if(isChallenge(status,html))throw host.error(\"E_CF_REQUIRED\",\"站点被 Cloudflare 拦截（HTTP \"+status+\"），请完成验证或换网络后重试\");\n  return {status:status,html:html};\n}\nfunction pageNum(p){var n=parseInt(p,10);return n>0?n:1;}\n\nvar BASE=\"https://www.cartoonporno.cc\";\nvar CATS=[\n  {id:\"/videos\",name:\"最新\"},\n  {id:\"/categories/447/hentai/\",name:\"Hentai\"},\n  {id:\"/categories/217/3d/\",name:\"3D\"},\n  {id:\"/categories/263/big-ass/\",name:\"Big Ass\"},\n  {id:\"/categories/643/sexy/\",name:\"Sexy\"},\n  {id:\"/categories/678/stockings/\",name:\"Stockings\"},\n  {id:\"/categories/708/tits/\",name:\"Tits\"}\n];\nfunction absPic(p){\n  p=trim(p); if(!p)return \"\";\n  if(p.indexOf(\"//\")===0)return \"https:\"+p;\n  if(/^https?:\\/\\//i.test(p))return p;\n  if(p.charAt(0)===\"/\")return BASE+p;\n  return \"\";\n}\nfunction parseCards(html){\n  var items=[],seen={};\n  var blocks=String(html).split(/class=\"item\"/i);\n  for(var i=1;i<blocks.length;i++){\n    var b=blocks[i];\n    var idm=b.match(/data-i=['\"](\\d+)['\"]/);\n    if(!idm||seen[idm[1]])continue;\n    var tm=b.match(/title=[\"']([^\"']+)[\"']/);\n    var um=b.match(/data-u=['\"]([^'\"]+)['\"]/);\n    var slug=um?trim(um[1]).replace(/^\\//,\"\"):\"\";\n    var title=tm?decodeEnt(tm[1]):slug.replace(/-/g,\" \");\n    if(!title)continue;\n    var pm=b.match(/data-src=[\"']([^\"']+)[\"']/)||b.match(/src=[\"'](\\/\\/[^\"']+\\.(?:jpg|jpeg|png|webp)[^\"']*)[\"']/i);\n    var dm=b.match(/>(\\d{1,2}:\\d{2}(?::\\d{2})?)</);\n    seen[idm[1]]=1;\n    items.push({\n      id:idm[1]+\"/\"+slug,\n      title:title.slice(0,200),\n      cover:pm?absPic(pm[1]):\"\",\n      remarks:dm?dm[1]:\"\",\n      orientation:\"landscape\"\n    });\n  }\n  return items;\n}\nfunction listUrl(path,page){\n  var u=BASE+path+(path.indexOf(\"?\")>=0?\"&\":\"?\")+\"hl=zh\";\n  if(page>1)u+=\"&from=\"+page;\n  return u;\n}\nasync function loadList(path,page){\n  var r=await getPage(listUrl(path,page),BASE+\"/\");\n  if(r.status===404)return {items:[],hasMore:false};\n  if(r.status>=400)throw host.error(\"E_HTTP\",\"站点返回 HTTP \"+r.status);\n  var items=parseCards(r.html);\n  host.log(\"[cartoonporno] cards=\"+items.length+\" html=\"+r.html.length);\n  if(!items.length&&page===1)throw host.error(\"E_PARSE\",\"列表页没有解析出条目，站点可能已改版\");\n  return {items:items,hasMore:items.length>=20};\n}\nasync function home(){\n  var r=await loadList(\"/videos\",1);\n  return {categories:CATS,items:r.items,hasMore:r.hasMore};\n}\nasync function category(args){\n  args=args||{};\n  var path=trim(args.id)||\"/videos\";\n  return loadList(path,pageNum(args.page));\n}\nasync function search(args){\n  args=args||{};\n  var kw=trim(args.keyword);\n  if(!kw)return {items:[],hasMore:false};\n  var page=pageNum(args.page);\n  if(page>1)return {items:[],hasMore:false};\n  var r=await getPage(BASE+\"/toon?q=\"+encodeURIComponent(kw)+\"&hl=zh\",BASE+\"/\");\n  if(r.status===404)return {items:[],hasMore:false};\n  if(r.status>=400)throw host.error(\"E_HTTP\",\"搜索返回 HTTP \"+r.status);\n  var items=parseCards(r.html);\n  return {items:items,hasMore:false};\n}\nfunction splitId(id){\n  var s=trim(id);\n  var m=s.match(/^(\\d+)(?:\\/(.*))?$/);\n  if(m)return {vid:m[1],slug:m[2]||\"\"};\n  var m2=s.match(/(\\d{3,})/);\n  return {vid:m2?m2[1]:\"\",slug:\"\"};\n}\nasync function detail(args){\n  var p=splitId(args&&args.id);\n  if(!p.vid)throw host.error(\"E_NOT_FOUND\",\"无效的视频 id\");\n  var title=\"\",cover=\"\",desc=\"\";\n  if(p.slug){\n    var r=await getPage(BASE+\"/v/\"+p.vid+\"/\"+p.slug+\"?hl=zh\",BASE+\"/videos?hl=zh\");\n    if(r.status<400){\n      title=meta(r.html,\"og:title\").replace(/\\s*-\\s*cartoonporno.*$/i,\"\");\n      cover=absPic(meta(r.html,\"og:image\"));\n      desc=meta(r.html,\"og:description\");\n      if(!cover){var pm=r.html.match(/poster=[\"']([^\"']+)[\"']/i);if(pm)cover=absPic(pm[1]);}\n    }\n  }\n  if(!title)title=p.slug?p.slug.replace(/-/g,\" \"):(\"视频 \"+p.vid);\n  return {\n    title:title.slice(0,200),cover:cover,desc:desc,\n    lines:[{name:\"Cartoonporno\",episodes:[{id:p.vid+\"/\"+p.slug,name:\"正片\"}]}]\n  };\n}\nfunction pickMp4(html){\n  var all=String(html).match(/https?:\\/\\/[^\"'\\s]+\\.mp4[^\"'\\s]*/gi)||[];\n  for(var i=0;i<all.length;i++){\n    var u=all[i].replace(/&amp;/g,\"&\");\n    if(/\\/vp\\/|p320-180|preview|tip\\.ts/i.test(u))continue;\n    if(/utc=|jmpres/i.test(u))return u;\n  }\n  return \"\";\n}\nasync function play(args){\n  var p=splitId((args&&(args.episodeId||args.id))||\"\");\n  if(!p.vid)throw host.error(\"E_NOT_FOUND\",\"无效的视频 id\");\n  var embed=BASE+\"/embed/\"+p.vid;\n  var r=await getPage(embed,BASE+\"/videos?hl=zh\");\n  var url=pickMp4(r.html);\n  if(!url)throw host.error(\"E_PARSE\",\"没有解析到正片 MP4 地址\");\n  return {streams:[{url:url,name:\"正片\",format:\"mp4\",\n    headers:{referer:embed,\"user-agent\":UA}}]};\n}\nexport default {home:home,category:category,search:search,detail:detail,play:play};\n"
+  }
+}

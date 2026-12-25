@@ -1,0 +1,42 @@
+{
+  "manifest": {
+    "adult": true,
+    "author": {
+      "contact": "57cg4.com",
+      "name": "community"
+    },
+    "capabilities": [
+      "home",
+      "category",
+      "search",
+      "detail",
+      "play"
+    ],
+    "description": "57吃瓜 热门/今日吃瓜/网红黑料等分类与搜索，多集事件按集播放。源站响应偏慢，分类只有一页。",
+    "entry": "main.js",
+    "id": "com.idj.cg57",
+    "minAppVersion": "1.5",
+    "name": "57吃瓜",
+    "permissions": {
+      "http": [
+        "57cg4.com",
+        "s.chigua.media"
+      ],
+      "media": [
+        "s.chigua.media",
+        "57cg4.com"
+      ]
+    },
+    "schema": 1,
+    "type": "video",
+    "version": "1.0.0",
+    "integrity": {
+      "files": {
+        "main.js": "sha256-YBdKsvLXJ3vqrXFkbbJxdF2zxCVf4vZl8ksX954ZywE="
+      }
+    }
+  },
+  "files": {
+    "main.js": "// 57吃瓜 插件：分类/搜索抓 /<cat>/ 与 /search/?q= 的事件卡片（无分页，一页到底）；\n// 详情 /events/<id>/ 内含多组视频（hls/<vid>/index.m3u8 与 media/<vid>.mp4 配对），按集拆。\n// 封面与播放 CDN 都校验 Referer，必须带站点 Referer。\nvar BASE = 'https://57cg4.com';\nvar UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';\nvar CATS = [\n  { id: 'hot', name: '热门' },\n  { id: 'home', name: '首页最新' },\n  { id: 'jrcg', name: '今日吃瓜' },\n  { id: 'aichengduanju', name: '成人AI短剧' },\n  { id: 'mrds', name: '每日大赛' },\n  { id: 'wanghong', name: '网红黑料' },\n  { id: 'video', name: '网黄合集' },\n  { id: 'cheating', name: '出轨劈腿' },\n  { id: 'live', name: '直播擦边' }\n];\nvar TITLE_PREFIXES = ['AI成人短剧', '成人AI短剧', '每日大赛', '今日吃瓜', '网红黑料', '网黄合集', '出轨劈腿', '直播擦边', '热门事件', '社会事件', '明星八卦'];\n\nfunction trim(s) { return String(s == null ? '' : s).replace(/^\\s+|\\s+$/g, ''); }\nfunction decodeEnt(s) {\n  return String(s || '')\n    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')\n    .replace(/&quot;/g, '\"').replace(/&#39;/g, \"'\").replace(/&nbsp;/g, ' ');\n}\nfunction cleanTitle(s) {\n  var out = trim(decodeEnt(s));\n  var changed = true;\n  while (changed) {\n    changed = false;\n    for (var i = 0; i < TITLE_PREFIXES.length; i++) {\n      var p = TITLE_PREFIXES[i];\n      if (out.indexOf(p) === 0 && out.length > p.length + 2) {\n        out = trim(out.slice(p.length).replace(/^[\\s\\-_|｜·:：]+/, ''));\n        changed = true;\n        break;\n      }\n    }\n  }\n  return out;\n}\n\nasync function fetchPage(url) {\n  var res = await host.http.request({\n    url: url,\n    headers: {\n      'User-Agent': UA,\n      'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',\n      'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8',\n      'Referer': BASE + '/'\n    },\n    timeout: 15000\n  });\n  var body = res && (res.body != null ? res.body : res.text);\n  body = body == null ? '' : String(body);\n  if (res && res.status >= 400) throw host.error('E_HTTP', '57吃瓜 返回 HTTP ' + res.status);\n  return body;\n}\n\n// 卡片：<a href=\"/events/<id>/\" ...><img src=\"https://s.chigua.media/media/x.jpg\" alt=\"标题\">...</a>\nfunction parseCards(html) {\n  var items = [];\n  var seen = {};\n  var re = /<a[^>]+href=\"\\/events\\/(\\d+)\\/\"[^>]*>([\\s\\S]*?)<\\/a>/g;\n  var m;\n  while ((m = re.exec(html))) {\n    var id = m[1];\n    if (seen[id]) continue;\n    var img = m[2].match(/<img[^>]+src=\"(https?:\\/\\/[^\"]+\\.(?:jpg|jpeg|png|webp)[^\"]*)\"/i);\n    if (!img) continue; // 无图的是页脚文字链\n    seen[id] = 1;\n    var alt = m[2].match(/alt=\"([^\"]{2,300})\"/);\n    var title = alt ? cleanTitle(alt[1]) : '';\n    items.push({\n      id: id,\n      title: title || ('事件 ' + id),\n      cover: decodeEnt(img[1]),\n      coverHeaders: { 'referer': BASE + '/', 'user-agent': UA }\n    });\n  }\n  return items;\n}\n\nasync function listUrl(url, page) {\n  if (page > 1) return { items: [], page: page, hasMore: false }; // 源站无分页，page 参数被忽略\n  var html = await fetchPage(url);\n  var items = parseCards(html);\n  host.log('[57cg] ' + url + ' cards=' + items.length + ' html=' + html.length);\n  if (!items.length) throw host.error('E_PARSE', '57吃瓜 列表没有解析出条目，站点可能改版或响应超时');\n  return { items: items, page: 1, hasMore: false };\n}\n\nasync function home() {\n  var first = await listUrl(BASE + '/hot/', 1);\n  return { categories: CATS, items: first.items, page: 1, hasMore: false };\n}\n\nasync function category(arg) {\n  var id = trim(arg && arg.id) || 'hot';\n  var known = false;\n  for (var i = 0; i < CATS.length; i++) if (CATS[i].id === id) known = true;\n  if (!known) id = 'hot';\n  var page = Math.max(1, parseInt(arg && arg.page, 10) || 1);\n  return listUrl(id === 'home' ? BASE + '/' : BASE + '/' + id + '/', page);\n}\n\nasync function search(arg) {\n  var kw = trim(arg && arg.keyword);\n  var page = Math.max(1, parseInt(arg && arg.page, 10) || 1);\n  if (!kw || page > 1) return { items: [], page: page, hasMore: false };\n  var html = await fetchPage(BASE + '/search/?q=' + encodeURIComponent(kw));\n  var items = parseCards(html);\n  return { items: items, page: 1, hasMore: false };\n}\n\nasync function detail(arg) {\n  var id = trim(arg && arg.id).replace(/[^0-9]/g, '');\n  if (!id) throw host.error('E_NOT_FOUND', '缺少事件 id');\n  var pageUrl = BASE + '/events/' + id + '/';\n  var html = await fetchPage(pageUrl);\n  var title = '';\n  var og = html.match(/property=\"og:title\"\\s+content=\"([^\"]+)\"/i);\n  if (og) title = cleanTitle(og[1]);\n  if (!title) {\n    var h1 = html.match(/<h1[^>]*>([^<]{2,300})<\\/h1>/i);\n    if (h1) title = cleanTitle(h1[1]);\n  }\n  var cover = '';\n  var ogi = html.match(/property=\"og:image\"\\s+content=\"([^\"]+)\"/i);\n  if (ogi) cover = decodeEnt(ogi[1]);\n  var desc = '';\n  var ogd = html.match(/property=\"og:description\"\\s+content=\"([^\"]+)\"/i);\n  if (ogd) desc = trim(decodeEnt(ogd[1]));\n\n  // 按视频 id 分组：hls/<vid>/index.m3u8 与 media/<vid>.mp4 是同一集的两种格式\n  var order = [];\n  var byVid = {};\n  function note(vid, kind, url) {\n    if (!byVid[vid]) { byVid[vid] = {}; order.push(vid); }\n    if (!byVid[vid][kind]) byVid[vid][kind] = url;\n  }\n  var m;\n  var reHls = /https?:\\/\\/[^\\s\"'<>]+\\/hls\\/([A-Za-z0-9_-]+)\\/index\\.m3u8[^\\s\"'<>]*/g;\n  while ((m = reHls.exec(html))) note(m[1], 'hls', m[0]);\n  var reMp4 = /https?:\\/\\/[^\\s\"'<>]+\\/media\\/([A-Za-z0-9_-]+)\\.mp4[^\\s\"'<>]*/g;\n  while ((m = reMp4.exec(html))) note(m[1], 'mp4', m[0]);\n  if (!order.length) {\n    // 兜底：任意 m3u8/mp4 直链各算一集\n    var any = html.match(/https?:\\/\\/[^\\s\"'<>]+\\.(?:m3u8|mp4)[^\\s\"'<>]*/gi) || [];\n    var seen = {};\n    any.forEach(function (u, i) {\n      if (seen[u]) return;\n      seen[u] = 1;\n      note('u' + i, /\\.m3u8/i.test(u) ? 'hls' : 'mp4', u);\n    });\n  }\n  if (!order.length) throw host.error('E_PARSE', '57吃瓜 详情页没有找到视频地址');\n  var episodes = order.map(function (vid, i) {\n    var g = byVid[vid];\n    return {\n      id: encodeURIComponent(g.hls || '') + '|' + encodeURIComponent(g.mp4 || '') + '|' + id,\n      name: order.length === 1 ? '正片' : ('第' + (i + 1) + '集')\n    };\n  });\n  host.log('[57cg] detail ' + id + ' episodes=' + episodes.length);\n  return {\n    id: id,\n    title: title || ('事件 ' + id),\n    cover: cover,\n    coverHeaders: { 'referer': BASE + '/', 'user-agent': UA },\n    desc: desc,\n    lines: [{ name: '线路1', episodes: episodes }]\n  };\n}\n\nasync function play(arg) {\n  var parts = trim(arg && arg.episodeId).split('|');\n  var hls = '';\n  var mp4 = '';\n  var eventId = parts[2] || '';\n  try { hls = decodeURIComponent(parts[0] || ''); } catch (e) { hls = ''; }\n  try { mp4 = decodeURIComponent(parts[1] || ''); } catch (e) { mp4 = ''; }\n  var referer = eventId ? (BASE + '/events/' + eventId + '/') : (BASE + '/');\n  var headers = { 'referer': referer, 'origin': BASE, 'user-agent': UA };\n  var streams = [];\n  if (/^https:\\/\\//.test(hls)) streams.push({ url: hls, name: 'HLS', format: 'hls', headers: headers });\n  if (/^https:\\/\\//.test(mp4)) streams.push({ url: mp4, name: 'MP4', format: 'mp4', headers: headers });\n  if (!streams.length) throw host.error('E_PARSE', '播放地址无效，请重新打开详情');\n  return { streams: streams };\n}\n\nexport default { home: home, category: category, search: search, detail: detail, play: play };\n"
+  }
+}

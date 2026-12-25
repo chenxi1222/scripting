@@ -1,0 +1,42 @@
+{
+  "manifest": {
+    "schema": 1,
+    "id": "com.idj.flickreels",
+    "name": "FlickReels",
+    "version": "1.0.0",
+    "author": {
+      "name": "community",
+      "contact": "www.flickreels.net"
+    },
+    "description": "FlickReels 海外短剧（繁体中文），仅免费集，锁定集需在原站购买。",
+    "type": "shortdrama",
+    "adult": false,
+    "minAppVersion": "1.5",
+    "entry": "main.js",
+    "permissions": {
+      "http": [
+        "apiweb.flickreels.net",
+        "www.flickreels.net"
+      ],
+      "media": [
+        "*.farsunpteltd.com",
+        "*.farsunpteltd.net"
+      ]
+    },
+    "capabilities": [
+      "home",
+      "category",
+      "search",
+      "detail",
+      "play"
+    ],
+    "integrity": {
+      "files": {
+        "main.js": "sha256-n9t8m/cr1Zq+DiqGO83eKldymUolIwQEhGWAlbY2j/k="
+      }
+    }
+  },
+  "files": {
+    "main.js": "// FlickReels — iDuanJu shortdrama plugin, written from observed site API.\n// Only unlocked (free) chapters are listed; locked chapters need the site's own purchase.\nvar API = 'https://apiweb.flickreels.net';\nvar SITE = 'https://www.flickreels.net';\nvar SALT = 'nW8GqjbdSYRI';\nvar LANG = '4'; // 繁体中文, same default as the source widget\nvar UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';\nvar CATS = [\n  { id: 'home', name: '首页推荐' },\n  { id: 'rank', name: '热播榜', isRank: true },\n  { id: 'all', name: '全部短剧' },\n  { id: '1460', name: '都市' },\n  { id: '1500', name: 'Romance' },\n  { id: '1579', name: '霸总' },\n  { id: '1830', name: '重生' },\n  { id: '1595', name: '狼人' },\n  { id: '1468', name: '古装' },\n  { id: '2872', name: '系统' }\n];\nfunction s(v) { return v == null ? '' : String(v).trim(); }\nfunction sign(payload) {\n  var keys = Object.keys(payload).filter(function (k) { return payload[k] !== ''; }).sort();\n  var raw = keys.map(function (k) { return k + '=' + payload[k]; }).join('&') + '&signSalt=' + SALT;\n  return s(host.crypto.md5(raw)).toLowerCase();\n}\nasync function api(path, data) {\n  var payload = {};\n  Object.keys(data || {}).forEach(function (k) {\n    if (data[k] !== undefined && data[k] !== null && data[k] !== '') payload[k] = String(data[k]);\n  });\n  if (!payload.language_id) payload.language_id = LANG;\n  var r = await host.http.request({\n    url: API + path, method: 'POST', timeout: 9000,\n    headers: { 'User-Agent': UA, Accept: 'application/json, text/plain, */*', 'Content-Type': 'application/json',\n      Referer: SITE + '/', Origin: SITE, sign: sign(payload), 'Web-System': 'pc' },\n    body: JSON.stringify(payload), bodyType: 'text'\n  });\n  if (!r || r.status < 200 || r.status >= 300 || !r.body) {\n    throw host.error('E_NETWORK', 'FlickReels 接口失败 HTTP ' + (r && r.status));\n  }\n  var j = typeof r.body === 'string' ? JSON.parse(r.body) : r.body;\n  if (j && j.data && j.data.status_code != null && j.status_code == null) j = j.data;\n  return j || {};\n}\nfunction toItem(it) {\n  var id = s(it && (it.playlet_id != null ? it.playlet_id : it.id));\n  var title = s(it && (it.title || it.name));\n  if (!id || !title) return null;\n  var num = it.upload_num || it.episode_count || '';\n  var tags = [];\n  if (Array.isArray(it.tag_list)) tags = it.tag_list.map(function (t) { return s(t && t.name); }).filter(Boolean);\n  else if (Array.isArray(it.tag_name)) tags = it.tag_name.map(s).filter(Boolean);\n  return { id: id, title: title, cover: s(it.cover || it.rank_url || ''),\n    remarks: num ? '更新至' + num + '集' : s(it.hot_num), tags: tags.slice(0, 6),\n    episodeCount: parseInt(num, 10) || 0, orientation: 'portrait' };\n}\nfunction mapList(arr) {\n  var out = [], seen = {};\n  (arr || []).forEach(function (it) { var x = toItem(it); if (x && !seen[x.id]) { seen[x.id] = 1; out.push(x); } });\n  return out;\n}\nasync function homeItems() {\n  var j = await api('/web/index/getIndexPlayletList', { page: 1, page_size: 20 });\n  var out = [], seen = {};\n  (Array.isArray(j.data) ? j.data : []).forEach(function (col) {\n    mapList(col && (col.playlet_list || col.list)).forEach(function (x) {\n      if (!seen[x.id]) { seen[x.id] = 1; out.push(x); }\n    });\n  });\n  return out;\n}\nasync function tagItems(tagId, page) {\n  var j = await api('/web/playlet_category/getPlayletList', { page: page, page_size: 24, tag_id: tagId });\n  var inner = j.data || {};\n  return mapList(Array.isArray(inner) ? inner : inner.data);\n}\nfunction uuid() {\n  var hex = '0123456789abcdef', out = '';\n  for (var i = 0; i < 36; i++) {\n    if (i === 8 || i === 13 || i === 18 || i === 23) out += '-';\n    else if (i === 14) out += '4';\n    else if (i === 19) out += hex.charAt((Math.random() * 4 | 0) + 8);\n    else out += hex.charAt(Math.random() * 16 | 0);\n  }\n  return out;\n}\nexport default {\n  async home() {\n    return { categories: CATS, items: await homeItems(), hasMore: false };\n  },\n  async category(args) {\n    var id = s(args && args.id) || 'home';\n    var page = Math.max(1, parseInt(args && args.page, 10) || 1);\n    if (id === 'home') {\n      if (page === 1) return { items: await homeItems(), hasMore: true };\n      var all = await tagItems(0, page - 1);\n      return { items: all, hasMore: all.length >= 20 };\n    }\n    if (id === 'rank') {\n      if (page > 1) return { items: [], hasMore: false };\n      var j = await api('/web/user_search/searchRankList', {});\n      return { items: mapList(j.data), hasMore: false };\n    }\n    var items = await tagItems(id === 'all' ? 0 : id, page);\n    return { items: items, hasMore: items.length >= 20 };\n  },\n  async search(args) {\n    var kw = s(args && args.keyword);\n    if (!kw) return { items: [], hasMore: false };\n    var page = Math.max(1, parseInt(args && args.page, 10) || 1);\n    var j = await api('/web/user_search/search', { keyword: kw, page: page, page_size: 24 });\n    var inner = j.data;\n    var items = mapList(Array.isArray(inner) ? inner : inner && inner.data);\n    return { items: items, hasMore: items.length >= 20 };\n  },\n  async detail(args) {\n    var id = s(args && args.id);\n    if (!id) throw host.error('E_NOT_FOUND', '无效的剧 id');\n    var j = await api('/web/playlet/chapterList', { playlet_id: id });\n    var info = j.data || {};\n    var eps = [];\n    (info.list || []).forEach(function (ch, i) {\n      if (Number(ch.is_lock) === 1) return;\n      var n = parseInt(ch.chapter_num, 10) || i + 1;\n      eps.push({ id: id + '|' + s(ch.chapter_id), name: '第' + n + '集',\n        duration: parseInt(ch.duration, 10) || 0, _n: n });\n    });\n    eps.sort(function (a, b) { return a._n - b._n; });\n    eps.forEach(function (e) { delete e._n; });\n    if (!eps.length) throw host.error('E_NOT_FOUND', '该剧暂无免费集');\n    return {\n      title: s(info.title) || id,\n      cover: s(info.cover),\n      desc: s(info.introduce || info.description),\n      tags: Array.isArray(info.tag_name) ? info.tag_name.map(s).filter(Boolean) : [],\n      totalEps: parseInt(info.upload_num, 10) || eps.length,\n      lines: [{ name: '免费集', episodes: eps }]\n    };\n  },\n  async play(args) {\n    var parts = s(args && args.episodeId).split('|');\n    var pid = parts[0], cid = parts[1] || '';\n    if (!pid || !cid) throw host.error('E_NOT_FOUND', '无效的分集 id');\n    var j = await api('/web/playlet/play', { playlet_id: pid, chapter_id: cid, guid: uuid(), os: 'pc' });\n    var d = j.data || {};\n    var url = s(d.hls_url || d.play_url || d.url);\n    if (Number(j.status_code) !== 1 || url.indexOf('https://') !== 0) {\n      throw host.error('E_NETWORK', 'FlickReels 未返回播放地址：' + s(j.message || j.msg));\n    }\n    return { streams: [{ url: url, name: '高清', format: url.indexOf('.m3u8') >= 0 ? 'hls' : 'mp4',\n      headers: { referer: SITE + '/', origin: SITE, 'user-agent': UA } }] };\n  }\n};\n"
+  }
+}

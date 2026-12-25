@@ -1,0 +1,40 @@
+{
+  "manifest": {
+    "schema": 1,
+    "id": "com.idj.fwd.jinguo",
+    "name": "禁果短剧",
+    "version": "1.0.0",
+    "author": {
+      "name": "community",
+      "contact": "jinguoduanju.app"
+    },
+    "description": "禁果短剧分类、搜索与分集播放（由 Forward 组件接口改写）",
+    "type": "shortdrama",
+    "adult": true,
+    "minAppVersion": "1.5",
+    "entry": "main.js",
+    "permissions": {
+      "http": [
+        "jinguoduanju.app"
+      ],
+      "media": [
+        "jinguoduanju.app"
+      ]
+    },
+    "capabilities": [
+      "home",
+      "category",
+      "search",
+      "detail",
+      "play"
+    ],
+    "integrity": {
+      "files": {
+        "main.js": "sha256-QdUw967d6wDmBHeiOFqLVbOP0iUv49sRU/Pu+nUuIdU="
+      }
+    }
+  },
+  "files": {
+    "main.js": "// 禁果短剧：设备匿名登录换 token 后调 JSON 接口；列表接口一次返回全量，本地分页。\nvar BASE = 'https://jinguoduanju.app';\nvar UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';\nvar PAGE_SIZE = 24;\nvar token = '';\nvar CATS = [\n  { id: 'sort:heat', name: '热度' },\n  { id: 'sort:latest', name: '最新' },\n  { id: 'landing', name: '首页推荐' },\n  { id: 'nav:2', name: '全部' },\n  { id: 'nav:7', name: '原创精品' },\n  { id: 'nav:3', name: '单体作品' },\n  { id: 'nav:6', name: '动漫改编' },\n  { id: 'nav:5', name: '影视改编' },\n  { id: 'len:multi', name: '多集' },\n  { id: 'len:single', name: '单集' },\n  { id: 'tag:魔改', name: '魔改' },\n  { id: 'tag:都市', name: '都市' },\n  { id: 'tag:职场', name: '职场' },\n  { id: 'tag:奇幻', name: '奇幻' },\n  { id: 'tag:古装', name: '古装' },\n  { id: 'tag:动漫', name: '动漫' }\n];\n\nfunction txt(v) { return v == null ? '' : String(v).trim(); }\nfunction parseBody(res) {\n  if (!res) return null;\n  var b = res.body != null ? res.body : (res.text != null ? res.text : res.data);\n  if (typeof b === 'string') { try { return JSON.parse(b); } catch (e) { return null; } }\n  return b;\n}\nfunction qs(obj) {\n  var parts = [];\n  for (var k in obj) {\n    if (obj[k] == null || obj[k] === '') continue;\n    parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(String(obj[k])));\n  }\n  return parts.length ? '?' + parts.join('&') : '';\n}\nfunction abs(u) {\n  u = txt(u);\n  if (!u) return '';\n  if (/^https?:\\/\\//i.test(u)) return u;\n  if (u.indexOf('//') === 0) return 'https:' + u;\n  return BASE + (u.charAt(0) === '/' ? '' : '/') + u;\n}\nasync function ensureToken() {\n  if (token) return token;\n  var dev = '';\n  try { dev = host.crypto.randomHex(16); } catch (e) { dev = ''; }\n  if (!dev) {\n    dev = '';\n    for (var i = 0; i < 32; i++) dev += '0123456789abcdef'.charAt((Math.random() * 16) | 0);\n  }\n  var res = await host.http.request({\n    url: BASE + '/api/v1/auth/device', method: 'POST', timeout: 10000,\n    bodyType: 'json',\n    body: JSON.stringify({ deviceId: 'h5:' + dev, channelCode: '', attributionToken: '' }),\n    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': UA, Referer: BASE + '/', Origin: BASE }\n  });\n  var d = parseBody(res);\n  token = txt(d && d.token);\n  if (!token) throw host.error('E_NETWORK', '禁果设备登录失败');\n  return token;\n}\nasync function api(path, query, retried) {\n  await ensureToken();\n  var res = await host.http.request({\n    url: BASE + '/api/v1' + path + qs(query || {}), method: 'GET', timeout: 15000,\n    headers: { Accept: 'application/json', 'User-Agent': UA, Referer: BASE + '/', Origin: BASE, Authorization: 'Bearer ' + token }\n  });\n  var d = parseBody(res);\n  if ((res && res.status === 401) || (d && d.status === 401)) {\n    if (!retried) { token = ''; return api(path, query, true); }\n    throw host.error('E_LOGIN_REQUIRED', '禁果登录状态失效');\n  }\n  if (res && res.status >= 400) throw host.error('E_HTTP', '禁果接口返回 HTTP ' + res.status);\n  return d;\n}\nfunction toItem(it) {\n  if (!it || !txt(it.id) || !txt(it.title)) return null;\n  var count = Number(it.episodeCount) || 0;\n  return {\n    id: txt(it.id), title: txt(it.title), cover: abs(it.coverUrl || it.cover),\n    remarks: count ? ('全' + count + '集') : '',\n    episodeCount: count || undefined,\n    tags: Array.isArray(it.tags) ? it.tags.slice(0, 6) : []\n  };\n}\nfunction pageOf(list, page) {\n  var items = [];\n  var start = (page - 1) * PAGE_SIZE;\n  for (var i = start; i < Math.min(list.length, start + PAGE_SIZE); i++) {\n    var item = toItem(list[i]);\n    if (item) items.push(item);\n  }\n  return { items: items, hasMore: start + PAGE_SIZE < list.length };\n}\nasync function loadList(catId, page) {\n  if (catId === 'landing') {\n    var landing = await api('/landing');\n    return pageOf(Array.isArray(landing && landing.dramas) ? landing.dramas : [], page);\n  }\n  var query = { sort: 'latest' }, tag = '';\n  var parts = catId.split(':');\n  if (parts[0] === 'sort') query.sort = parts[1] || 'latest';\n  else if (parts[0] === 'nav') query.navigationId = parts[1];\n  else if (parts[0] === 'len') query.length = parts[1];\n  else if (parts[0] === 'tag') tag = parts.slice(1).join(':');\n  var list = await api('/dramas', query);\n  if (!Array.isArray(list)) list = [];\n  if (tag) {\n    list = list.filter(function (it) {\n      return Array.isArray(it.tags) && it.tags.indexOf(tag) >= 0;\n    });\n  }\n  return pageOf(list, page);\n}\n\nexport default {\n  async home() {\n    var out = await loadList('sort:heat', 1);\n    return { categories: CATS, items: out.items, hasMore: out.hasMore };\n  },\n  async category(args) {\n    var page = Math.max(1, Number(args && args.page) || 1);\n    var out = await loadList(txt(args && args.id) || 'sort:heat', page);\n    return { categories: CATS, items: out.items, hasMore: out.hasMore };\n  },\n  async search(args) {\n    var kw = txt(args && args.keyword);\n    if (!kw) return { items: [], hasMore: false };\n    var page = Math.max(1, Number(args && args.page) || 1);\n    var list = await api('/dramas', { sort: 'latest', q: kw });\n    return pageOf(Array.isArray(list) ? list : [], page);\n  },\n  async detail(args) {\n    var id = txt(args && args.id).split(':')[0];\n    if (!id) throw host.error('E_NOT_FOUND', '缺少剧目 id');\n    var d = await api('/dramas/' + encodeURIComponent(id));\n    var drama = (d && d.drama) || {};\n    var rawEps = Array.isArray(d && d.episodes) ? d.episodes : [];\n    var eps = rawEps.map(function (ep, i) {\n      var n = Number(ep.number) || (i + 1);\n      return {\n        id: id + ':' + txt(ep.id) + ':' + n,\n        name: txt(ep.title) || ('第' + n + '集'),\n        duration: Number(ep.durationSeconds) || 0, _n: n\n      };\n    }).sort(function (a, b) { return a._n - b._n; });\n    eps.forEach(function (e) { delete e._n; });\n    if (!eps.length) eps = [{ id: id + '::1', name: '第1集', duration: 0 }];\n    return {\n      title: txt(drama.title) || id,\n      cover: abs(drama.coverUrl),\n      desc: txt(d && d.description) || txt(drama.synopsis),\n      tags: Array.isArray(drama.tags) ? drama.tags.slice(0, 8) : [],\n      episodeLabel: '共' + eps.length + '集',\n      lines: [{ name: '禁果', episodes: eps }]\n    };\n  },\n  async play(args) {\n    var raw = txt(args && (args.episodeId || args.id));\n    var parts = raw.split(':');\n    var dramaId = txt(parts[0]), episodeId = txt(parts[1]), n = txt(parts[2]) || '1';\n    if (!episodeId) {\n      var d = await api('/dramas/' + encodeURIComponent(dramaId));\n      var rawEps = Array.isArray(d && d.episodes) ? d.episodes : [];\n      for (var i = 0; i < rawEps.length; i++) {\n        if (String(rawEps[i].number) === n) { episodeId = txt(rawEps[i].id); break; }\n      }\n      if (!episodeId && rawEps.length) episodeId = txt(rawEps[0].id);\n    }\n    if (!episodeId) throw host.error('E_NOT_FOUND', '禁果没有找到该分集');\n    var play = await api('/episodes/' + encodeURIComponent(episodeId) + '/play');\n    var url = txt(play && play.videoUrl);\n    if (!url) throw host.error('E_LOGIN_REQUIRED', '禁果未返回播放地址，该集可能需要解锁');\n    return {\n      streams: [{\n        url: url, name: '默认',\n        format: /\\.m3u8(\\?|$)/i.test(url) ? 'hls' : 'mp4',\n        headers: { referer: BASE + '/', 'user-agent': UA, origin: BASE }\n      }]\n    };\n  }\n};\n"
+  }
+}

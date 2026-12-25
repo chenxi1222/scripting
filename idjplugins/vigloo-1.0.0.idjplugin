@@ -1,0 +1,41 @@
+{
+  "manifest": {
+    "schema": 1,
+    "id": "com.idj.vigloo",
+    "name": "Vigloo",
+    "version": "1.0.0",
+    "author": {
+      "name": "community",
+      "contact": "www.vigloo.com"
+    },
+    "description": "Vigloo 海外短剧，官网 API 直连，仅免费集。",
+    "type": "shortdrama",
+    "adult": false,
+    "minAppVersion": "1.5",
+    "entry": "main.js",
+    "permissions": {
+      "http": [
+        "api.vigloo.com",
+        "www.vigloo.com"
+      ],
+      "media": [
+        "*.vigloo.com"
+      ]
+    },
+    "capabilities": [
+      "home",
+      "category",
+      "search",
+      "detail",
+      "play"
+    ],
+    "integrity": {
+      "files": {
+        "main.js": "sha256-ykS3uevUaLeeJm4hosDFjd+MCf/S5Hb5Gqqzxa/C2Pg="
+      }
+    }
+  },
+  "files": {
+    "main.js": "// Vigloo — iDuanJu shortdrama plugin. Direct api.vigloo.com, no relay.\n// Only free episodes (price 0) are listed.\nvar API = 'https://api.vigloo.com';\nvar SITE = 'https://www.vigloo.com';\nvar UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/122.0.0.0 Safari/537.36';\nvar CATS = [\n  { id: '15001138', name: '推荐' },\n  { id: '15001143', name: '精选二' },\n  { id: '15001148', name: '精选三' },\n  { id: '15001153', name: '精选四' },\n  { id: '15001159', name: '精选五' }\n];\nfunction s(v) { return v == null ? '' : String(v).trim(); }\nasync function api(path) {\n  var r = await host.http.request({\n    url: API + path, method: 'GET', timeout: 9000,\n    headers: { 'User-Agent': UA, Accept: 'application/json', 'X-Country-Code': 'US',\n      'Accept-Language': 'en', Origin: SITE, Referer: SITE + '/en' }\n  });\n  if (!r || r.status < 200 || r.status >= 300 || !r.body) {\n    throw host.error('E_NETWORK', 'Vigloo 接口失败 HTTP ' + (r && r.status));\n  }\n  var j = typeof r.body === 'string' ? JSON.parse(r.body) : r.body;\n  if (j && j.status && j.status !== 'OK') {\n    throw host.error('E_NETWORK', 'Vigloo 接口返回 ' + s(j.status) + ' ' + s(j.message));\n  }\n  return j || {};\n}\nfunction coverOf(p) {\n  if (Array.isArray(p.thumbnails) && p.thumbnails.length && p.thumbnails[0].url) return s(p.thumbnails[0].url);\n  return s(p.thumbnailExpanded || p.thumbnail || p.bannerImage || '');\n}\nfunction toItem(p) {\n  var id = s(p && p.id), title = s(p && p.title);\n  if (!id || !title) return null;\n  var tags = Array.isArray(p.genres) ? p.genres.map(function (g) { return s(g && g.title); }).filter(Boolean) : [];\n  return { id: id, title: title, cover: coverOf(p),\n    remarks: p.episodeCount ? '全' + p.episodeCount + '集' : '',\n    tags: tags.slice(0, 6), episodeCount: parseInt(p.episodeCount, 10) || 0, orientation: 'portrait' };\n}\nasync function bundleItems(bundleId) {\n  var j = await api('/bundles/v2/public/' + bundleId + '?offset=0&limit=30');\n  var out = [], seen = {};\n  (j.payloads || []).forEach(function (x) {\n    var it = toItem(x && x.program ? x.program : x);\n    if (it && !seen[it.id]) { seen[it.id] = 1; out.push(it); }\n  });\n  return out;\n}\nexport default {\n  async home() {\n    var out = [], seen = {};\n    for (var i = 0; i < CATS.length; i++) {\n      var items = await bundleItems(CATS[i].id);\n      items.forEach(function (x) { if (!seen[x.id]) { seen[x.id] = 1; out.push(x); } });\n    }\n    return { categories: CATS, items: out, hasMore: false };\n  },\n  async category(args) {\n    var page = Math.max(1, parseInt(args && args.page, 10) || 1);\n    if (page > 1) return { items: [], hasMore: false };\n    var id = s(args && args.id);\n    if (!/^\\d+$/.test(id)) id = CATS[0].id;\n    return { items: await bundleItems(id), hasMore: false };\n  },\n  async search(args) {\n    var kw = s(args && args.keyword);\n    if (!kw) return { items: [], hasMore: false };\n    var page = Math.max(1, parseInt(args && args.page, 10) || 1);\n    if (page > 1) return { items: [], hasMore: false };\n    var j = await api('/search/programs?keyword=' + encodeURIComponent(kw));\n    var out = [], seen = {};\n    (j.payloads || []).forEach(function (p) {\n      var it = toItem(p && p.program ? p.program : p);\n      if (it && !seen[it.id]) { seen[it.id] = 1; out.push(it); }\n    });\n    return { items: out.slice(0, 60), hasMore: false };\n  },\n  async detail(args) {\n    var pid = s(args && args.id);\n    if (!/^\\d+$/.test(pid)) throw host.error('E_NOT_FOUND', '无效的剧 id');\n    var j = await api('/programs/' + pid);\n    var p = j.payload || {};\n    var season = Array.isArray(p.seasons) && p.seasons.length ? p.seasons[0] : null;\n    if (!season || !season.id) throw host.error('E_NOT_FOUND', '该剧暂无分集信息');\n    var ej = await api('/programs/' + pid + '/seasons/' + season.id + '/episodes');\n    var eps = [];\n    (ej.payloads || []).forEach(function (ep) {\n      if (Number(ep.price) !== 0) return;\n      var n = parseInt(ep.episodeNumber, 10);\n      if (isNaN(n)) return;\n      eps.push({ id: season.id + '|' + n, name: n === 0 ? '预告' : '第' + n + '集',\n        duration: parseInt(ep.duration, 10) || 0, _n: n });\n    });\n    eps.sort(function (a, b) { return a._n - b._n; });\n    eps.forEach(function (e) { delete e._n; });\n    if (!eps.length) throw host.error('E_NOT_FOUND', '该剧暂无免费集');\n    return {\n      title: s(p.title) || pid,\n      cover: coverOf(p),\n      desc: s(p.description || p.synopsis || p.logLine),\n      tags: Array.isArray(p.genres) ? p.genres.map(function (g) { return s(g && g.title); }).filter(Boolean) : [],\n      totalEps: parseInt(p.episodeCount, 10) || eps.length,\n      lines: [{ name: '免费集', episodes: eps }]\n    };\n  },\n  async play(args) {\n    var parts = s(args && args.episodeId).split('|');\n    var sid = parts[0], ep = parts[1];\n    if (!/^\\d+$/.test(sid) || ep === undefined || ep === '') throw host.error('E_NOT_FOUND', '无效的分集 id');\n    var j = await api('/play/web/v2?manifestType=HLS&seasonId=' + sid + '&episodeNumber=' + encodeURIComponent(ep));\n    var url = s(j.payload && j.payload.url);\n    if (url.indexOf('https://') !== 0) throw host.error('E_NOT_FOUND', '该集为付费集或暂无播放地址');\n    return { streams: [{ url: url, name: '高清', format: url.indexOf('.m3u8') >= 0 ? 'hls' : 'mp4',\n      headers: { referer: SITE + '/', origin: SITE, 'user-agent': UA } }] };\n  }\n};\n"
+  }
+}

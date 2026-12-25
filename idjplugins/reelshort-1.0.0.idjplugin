@@ -1,0 +1,40 @@
+{
+  "manifest": {
+    "schema": 1,
+    "id": "com.idj.reelshort",
+    "name": "ReelShort",
+    "version": "1.0.0",
+    "author": {
+      "name": "community",
+      "contact": "www.reelshort.com"
+    },
+    "description": "ReelShort 海外短剧，官网直连，仅免费集。",
+    "type": "shortdrama",
+    "adult": false,
+    "minAppVersion": "1.5",
+    "entry": "main.js",
+    "permissions": {
+      "http": [
+        "www.reelshort.com"
+      ],
+      "media": [
+        "*.crazymaplestudios.com"
+      ]
+    },
+    "capabilities": [
+      "home",
+      "category",
+      "search",
+      "detail",
+      "play"
+    ],
+    "integrity": {
+      "files": {
+        "main.js": "sha256-yG7n3IURuFHg8Fy0G6H/HtbsIHvCyPFLfy365X2Qk3I="
+      }
+    }
+  },
+  "files": {
+    "main.js": "// ReelShort — iDuanJu shortdrama plugin. Direct site SSR parsing, no relay.\n// Only free episodes (before paid_start) are listed.\nvar SITE = 'https://www.reelshort.com';\nvar UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36';\nvar CATS = [{ id: 'recommend', name: '推荐' }];\nfunction s(v) { return v == null ? '' : String(v).trim(); }\nfunction slugify(title) {\n  var t = s(title).replace(/['’]/g, '').toLowerCase()\n    .replace(/[^a-z0-9\\s-]/g, ' ').replace(/\\s+/g, '-').replace(/-+/g, '-')\n    .replace(/^-|-$/g, '');\n  return t || 'movie';\n}\nasync function pageData(path) {\n  var r = await host.http.request({\n    url: SITE + path, method: 'GET', timeout: 12000,\n    headers: { 'User-Agent': UA, Referer: SITE + '/', Accept: 'text/html,application/xhtml+xml' }\n  });\n  var html = r && typeof r.body === 'string' ? r.body : '';\n  if (!r || r.status < 200 || r.status >= 300 || !html) {\n    throw host.error('E_NETWORK', 'ReelShort 页面失败 HTTP ' + (r && r.status));\n  }\n  var m = html.match(/<script id=\"__NEXT_DATA__\"[^>]*>([\\s\\S]*?)<\\/script>/);\n  if (!m) throw host.error('E_PARSE', 'ReelShort 页面结构已变化（无 __NEXT_DATA__）');\n  return JSON.parse(m[1]);\n}\nfunction collectBooks(node, out, seen, depth) {\n  if (!node || depth > 8 || out.length >= 200) return;\n  if (Array.isArray(node)) {\n    node.forEach(function (x) { collectBooks(x, out, seen, depth + 1); });\n    return;\n  }\n  if (typeof node === 'object') {\n    var id = s(node.book_id), title = s(node.book_title);\n    if (id && title && !seen[id]) {\n      seen[id] = 1;\n      out.push({\n        id: id + '|' + slugify(title),\n        title: title,\n        cover: s(node.book_pic || node.pic || ''),\n        remarks: node.chapter_count ? '全' + node.chapter_count + '集' : '',\n        episodeCount: parseInt(node.chapter_count, 10) || 0,\n        orientation: 'portrait'\n      });\n    }\n    Object.keys(node).forEach(function (k) { collectBooks(node[k], out, seen, depth + 1); });\n  }\n}\nasync function homeItems() {\n  var d = await pageData('/');\n  var pp = (d.props && d.props.pageProps) || {};\n  var out = [], seen = {};\n  collectBooks(pp.fallback || pp, out, seen, 0);\n  if (!out.length) throw host.error('E_PARSE', 'ReelShort 首页未解析到剧目');\n  return out;\n}\nexport default {\n  async home() {\n    return { categories: CATS, items: await homeItems(), hasMore: false };\n  },\n  async category(args) {\n    var page = Math.max(1, parseInt(args && args.page, 10) || 1);\n    if (page > 1) return { items: [], hasMore: false };\n    return { items: await homeItems(), hasMore: false };\n  },\n  async search(args) {\n    var kw = s(args && args.keyword);\n    if (!kw) return { items: [], hasMore: false };\n    var page = Math.max(1, parseInt(args && args.page, 10) || 1);\n    if (page > 1) return { items: [], hasMore: false };\n    var d = await pageData('/search?keywords=' + encodeURIComponent(kw));\n    var out = [], seen = {};\n    collectBooks((d.props && d.props.pageProps) || {}, out, seen, 0);\n    return { items: out, hasMore: false };\n  },\n  async detail(args) {\n    var parts = s(args && args.id).split('|');\n    var bookId = parts[0], slug = parts[1] || 'movie';\n    if (!bookId) throw host.error('E_NOT_FOUND', '无效的剧 id');\n    var d = await pageData('/movie/' + slug + '-' + bookId);\n    var data = ((d.props && d.props.pageProps) || {}).data || {};\n    var paidStart = parseInt(data.paid_start, 10) || 0;\n    var eps = [];\n    (data.online_base || []).forEach(function (ch) {\n      var n = parseInt(ch.serial_number, 10) || 0;\n      if (!n || !ch.chapter_id) return;\n      if (paidStart > 0 && n >= paidStart) return;\n      eps.push({ id: bookId + '|' + slug + '|' + n + '|' + s(ch.chapter_id), name: '第' + n + '集', _n: n });\n    });\n    eps.sort(function (a, b) { return a._n - b._n; });\n    eps.forEach(function (e) { delete e._n; });\n    if (!eps.length) throw host.error('E_NOT_FOUND', '该剧暂无免费集');\n    var desc = s(data.special_desc).replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ');\n    return {\n      title: s(data.book_title) || bookId,\n      cover: s(data.book_pic),\n      desc: desc,\n      tags: Array.isArray(data.tag_list) ? data.tag_list.map(function (t) { return s(t && (t.name || t)); }).filter(Boolean) : [],\n      totalEps: parseInt(data.total, 10) || eps.length,\n      lines: [{ name: '免费集', episodes: eps }]\n    };\n  },\n  async play(args) {\n    var p = s(args && args.episodeId).split('|');\n    if (p.length < 4) throw host.error('E_NOT_FOUND', '无效的分集 id');\n    var path = '/episodes/episode-' + p[2] + '-' + p[1] + '-' + p[0] + '-' + p[3];\n    var d = await pageData(path);\n    var data = ((d.props && d.props.pageProps) || {}).data || {};\n    var streams = [];\n    var push = function (u, name) {\n      u = s(u);\n      if (u.indexOf('https://') === 0 && !streams.some(function (x) { return x.url === u; })) {\n        streams.push({ url: u, name: name, format: u.indexOf('.m3u8') >= 0 ? 'hls' : 'mp4',\n          headers: { referer: SITE + '/', origin: SITE, 'user-agent': UA } });\n      }\n    };\n    if (Array.isArray(data.MultiBit)) {\n      data.MultiBit.forEach(function (v) {\n        if (v && typeof v === 'object') push(v.url || v.video_url || v.play_url, s(v.quality || v.name) || '高清');\n        else push(v, '高清');\n      });\n    }\n    push(data.video_url, '高清');\n    if (!streams.length) throw host.error('E_NOT_FOUND', '该集为付费集或暂无播放地址');\n    return { streams: streams.slice(0, 12) };\n  }\n};\n"
+  }
+}

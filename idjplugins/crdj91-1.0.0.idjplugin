@@ -1,0 +1,42 @@
+{
+  "manifest": {
+    "schema": 1,
+    "id": "com.idj.crdj91",
+    "name": "91成人短剧",
+    "version": "1.0.0",
+    "author": {
+      "name": "community",
+      "contact": "91crdjai.com"
+    },
+    "description": "91crdj 成人短剧/漫剧/真人剧/视频，成人内容。封面经作者解密代理显示。",
+    "type": "shortdrama",
+    "adult": true,
+    "minAppVersion": "1.5",
+    "entry": "main.js",
+    "permissions": {
+      "http": [
+        "91crdjai.com",
+        "91crdj.com"
+      ],
+      "media": [
+        "ik.bug.qzz.io",
+        "*.bnghgs.cn"
+      ]
+    },
+    "capabilities": [
+      "home",
+      "category",
+      "search",
+      "detail",
+      "play"
+    ],
+    "integrity": {
+      "files": {
+        "main.js": "sha256-CWppaLjKxtmnWCONNbuWIr7ACjE6nKuyaxLDPAoPivg="
+      }
+    }
+  },
+  "files": {
+    "main.js": "// 91成人短剧 (91crdj) — iDuanJu shortdrama plugin, written from observed site API.\nvar BASES = ['https://91crdjai.com', 'https://91crdj.com'];\nvar UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';\nvar CATS = [\n  { id: 'hot', name: '热播榜' },\n  { id: 'new', name: '最新' },\n  { id: 'duanju', name: '成人短剧' },\n  { id: 'manju', name: '成人漫剧' },\n  { id: 'zhenrenju', name: '真人剧' },\n  { id: 'shipin', name: '成人视频' }\n];\nfunction s(v) { return v == null ? '' : String(v).trim(); }\nfunction coverUrl(u) {\n  u = s(u);\n  if (!u) return '';\n  if (u.indexOf('//') === 0) u = 'https:' + u;\n  if (u.charAt(0) === '/') u = BASES[0] + u;\n  // Cover images on the CDN are encrypted; the widget author's image\n  // decrypt proxy returns plain JPEG. Keep auth_key intact.\n  return 'https://ik.bug.qzz.io/img?url=' + encodeURIComponent(u);\n}\nasync function req(base, path, method, body) {\n  var opt = {\n    url: base + path,\n    method: method || 'GET',\n    timeout: 9000,\n    headers: { 'User-Agent': UA, Referer: base + '/', Origin: base, Accept: 'application/json, text/html, */*' }\n  };\n  if (body !== undefined) { opt.body = JSON.stringify(body); opt.bodyType = 'text'; opt.headers['Content-Type'] = 'application/json'; }\n  var r = await host.http.request(opt);\n  return r || {};\n}\nasync function getJson(path) {\n  var lastErr = null;\n  for (var i = 0; i < BASES.length; i++) {\n    try {\n      var r = await req(BASES[i], path);\n      if (r.status >= 200 && r.status < 300 && r.body) {\n        var j = typeof r.body === 'string' ? JSON.parse(r.body) : r.body;\n        return { base: BASES[i], json: j };\n      }\n      lastErr = 'HTTP ' + r.status;\n    } catch (e) { lastErr = e && e.message ? e.message : String(e); }\n  }\n  throw host.error('E_NETWORK', '91成人源站请求失败：' + s(lastErr));\n}\nfunction itemsOf(j) {\n  var d = j && j.data !== undefined ? j.data : j;\n  if (Array.isArray(d)) return d;\n  if (d && Array.isArray(d.items)) return d.items;\n  if (d && Array.isArray(d.list)) return d.list;\n  return [];\n}\nfunction toItem(it) {\n  var id = s(it && (it.id != null ? it.id : it.video_id));\n  var title = s(it && (it.title || it.name));\n  if (!id || !title) return null;\n  var tags = Array.isArray(it.tags) ? it.tags.slice(0, 6).map(s).filter(Boolean) : [];\n  return { id: id, title: title, cover: coverUrl(it.cover || it.pic || ''), remarks: s(it.created_at).slice(0, 10), tags: tags, orientation: 'portrait' };\n}\nasync function apiList(sort, page) {\n  var r = await getJson('/api/videos?page=' + page + '&page_size=24&sort=' + sort);\n  var out = [], seen = {};\n  itemsOf(r.json).forEach(function (it) { var x = toItem(it); if (x && !seen[x.id]) { seen[x.id] = 1; out.push(x); } });\n  return out;\n}\nasync function channelList(channel, page) {\n  var path = '/' + channel + '/' + (page > 1 ? 'page/' + page + '/' : '');\n  var lastErr = '';\n  for (var i = 0; i < BASES.length; i++) {\n    try {\n      var r = await req(BASES[i], path);\n      var html = typeof r.body === 'string' ? r.body : '';\n      if (r.status < 200 || r.status >= 300 || html.length < 500) { lastErr = 'HTTP ' + r.status; continue; }\n      var out = [], seen = {};\n      var re = /<a[^>]*class=\"[^\"]*\\bcard\\b[^\"]*\"[^>]*href=\"\\/(?:duanju|manju|zhenrenju|shipin)\\/(\\d+)[^\"]*\"[^>]*>([\\s\\S]*?)<\\/a>/gi;\n      var m;\n      while ((m = re.exec(html))) {\n        var id = m[1];\n        if (seen[id]) continue;\n        seen[id] = 1;\n        var block = m[0];\n        var tm = block.match(/data-track-item-name=\"([^\"]*)\"/) || block.match(/alt=\"([^\"]*)\"/);\n        var pm = block.match(/data-src=\"([^\"]+)\"/);\n        var title = tm ? s(tm[1]) : id;\n        out.push({ id: id, title: title, cover: pm ? coverUrl(pm[1]) : '', orientation: 'portrait' });\n      }\n      if (out.length) return out;\n      lastErr = '频道页无卡片';\n    } catch (e) { lastErr = e && e.message ? e.message : String(e); }\n  }\n  throw host.error('E_NETWORK', '91成人频道页失败：' + lastErr);\n}\nasync function listFor(id, page) {\n  if (id === 'hot') return apiList('hot', page);\n  if (id === 'new') return apiList('new', page);\n  return channelList(id, page);\n}\nexport default {\n  async home() {\n    var items = await apiList('hot', 1);\n    return { categories: CATS, items: items, hasMore: false };\n  },\n  async category(args) {\n    var page = Math.max(1, parseInt(args && args.page, 10) || 1);\n    var items = await listFor(s(args && args.id) || 'hot', page);\n    return { items: items, hasMore: items.length >= 18 };\n  },\n  async search(args) {\n    var kw = s(args && args.keyword);\n    if (!kw) return { items: [], hasMore: false };\n    var page = Math.max(1, parseInt(args && args.page, 10) || 1);\n    var r = await getJson('/api/search?q=' + encodeURIComponent(kw) + '&type=video&page=' + page);\n    var out = [], seen = {};\n    itemsOf(r.json).forEach(function (it) { var x = toItem(it); if (x && !seen[x.id]) { seen[x.id] = 1; out.push(x); } });\n    return { items: out, hasMore: out.length >= 18 };\n  },\n  async detail(args) {\n    var id = s(args && args.id);\n    if (!/^\\d+$/.test(id)) throw host.error('E_NOT_FOUND', '无效的视频 id');\n    var r = await getJson('/api/videos/' + id);\n    var d = r.json && r.json.data ? r.json.data : {};\n    var eps = [];\n    if (Array.isArray(d.episodes) && d.episodes.length) {\n      d.episodes.forEach(function (ep, i) {\n        var n = parseInt(ep.ep_num || ep.episode, 10) || i + 1;\n        eps.push({ id: id + ':' + n, name: s(ep.title) || ('第' + n + '集') });\n      });\n      eps.sort(function (a, b) { return parseInt(a.id.split(':')[1], 10) - parseInt(b.id.split(':')[1], 10); });\n    } else {\n      eps.push({ id: id + ':1', name: '正片' });\n    }\n    return {\n      title: s(d.title) || id,\n      cover: coverUrl(d.cover || ''),\n      desc: s(d.description),\n      tags: Array.isArray(d.tags) ? d.tags.map(s).filter(Boolean) : [],\n      lines: [{ name: '91成人', episodes: eps }]\n    };\n  },\n  async play(args) {\n    var parts = s(args && args.episodeId).split(':');\n    var id = parts[0], ep = parts[1] || '1';\n    if (!/^\\d+$/.test(id)) throw host.error('E_NOT_FOUND', '无效的分集 id');\n    var paths = ['/api/videos/' + id + '/episodes/' + ep + '/playback', '/api/videos/' + id + '/playback'];\n    var lastErr = '';\n    for (var b = 0; b < BASES.length; b++) {\n      for (var i = 0; i < paths.length; i++) {\n        try {\n          var r = await req(BASES[b], paths[i], 'POST', {});\n          if (!r.body) continue;\n          var j = typeof r.body === 'string' ? JSON.parse(r.body) : r.body;\n          var d = j && j.data && !Array.isArray(j.data) ? j.data : null;\n          var st = d && d.streams ? d.streams : {};\n          var streams = [];\n          [['main', '高清'], ['hevc', 'HEVC']].forEach(function (pair) {\n            var u = s(st[pair[0]]);\n            if (u.indexOf('https://') === 0) {\n              streams.push({ url: u, name: pair[1], format: u.indexOf('.m3u8') >= 0 ? 'hls' : 'mp4',\n                headers: { referer: BASES[b] + '/', origin: BASES[b], 'user-agent': UA } });\n            }\n          });\n          if (streams.length) return { streams: streams };\n          lastErr = s(j && j.msg) || ('HTTP ' + r.status);\n        } catch (e) { lastErr = e && e.message ? e.message : String(e); }\n      }\n    }\n    throw host.error('E_NETWORK', '91成人未返回播放地址：' + lastErr);\n  }\n};\n"
+  }
+}
