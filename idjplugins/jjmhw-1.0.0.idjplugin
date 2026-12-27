@@ -1,0 +1,41 @@
+{
+  "manifest": {
+    "schema": 1,
+    "id": "com.idj.jjmhw",
+    "name": "漫小肆韩漫",
+    "version": "1.0.0",
+    "author": {
+      "name": "community"
+    },
+    "description": "漫小肆韩漫分类/搜索/章节阅读，成人内容。",
+    "type": "comic",
+    "adult": true,
+    "minAppVersion": "1.5",
+    "entry": "main.js",
+    "permissions": {
+      "http": [
+        "jjmhw14.com",
+        "*.jjmhw14.com"
+      ],
+      "media": [
+        "jjmhw14.com",
+        "*.jjmhw14.com"
+      ]
+    },
+    "capabilities": [
+      "home",
+      "category",
+      "search",
+      "detail",
+      "pages"
+    ],
+    "integrity": {
+      "files": {
+        "main.js": "sha256-l2tKET7asqCF8Nd+jxvKiQGU7In21xmTrHlteSXIsc4="
+      }
+    }
+  },
+  "files": {
+    "main.js": "const BASE='https://www.jjmhw14.com';\nconst UA='Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';\nconst CATS=[\n {id:'all',name:'全部'},\n {id:'update',name:'最近更新'},\n {id:'end0',name:'连载'},\n {id:'end1',name:'完结'},\n {id:'tag:都市',name:'都市'},\n {id:'rank',name:'排行'}\n];\nfunction t(v){return String(v==null?'':v).replace(/<[^>]*>/g,'').replace(/&amp;/g,'&').replace(/&quot;/g,'\"').replace(/&#39;/g,\"'\").replace(/\\s+/g,' ').trim();}\nasync function fetchHtml(url){\n  const r=await host.http.request({url:url,headers:{'User-Agent':UA,'Accept-Language':'zh-CN,zh;q=0.9',Referer:BASE+'/'},timeout:15000});\n  const html=(r&&(r.body||r.text))||'';\n  if(!html||html.length<500)throw host.error('E_NETWORK','漫小肆站点无响应');\n  return html;\n}\nfunction parseCards(html){\n  const out=[];const seen={};\n  const blocks=html.split('mh-item\"');\n  for(let i=1;i<blocks.length;i++){\n    const b=blocks[i].slice(0,1500);\n    const idm=b.match(/href=\"\\/book\\/(\\d+)\"/); if(!idm)continue;\n    const id=idm[1]; if(seen[id])continue; seen[id]=1;\n    const tm=b.match(/<h2 class=\"title\">[\\s\\S]*?<a[^>]*>([\\s\\S]*?)<\\/a>/);\n    const title=t(tm&&tm[1])||id;\n    let cover=(b.match(/background-image:\\s*url\\(([^)]+)\\)/)||[])[1]||'';\n    if(!cover)cover=BASE+'/static/upload/book/'+id+'/cover.jpg';\n    const cm=b.match(/class=\"chapter\"[^>]*>([\\s\\S]*?)<\\/p>/);\n    out.push({id:id,title:title.slice(0,200),cover:cover,remarks:t(cm&&cm[1]).replace(/^更新/,'').slice(0,60)});\n  }\n  if(out.length)return out;\n  // rank 等无卡片页兜底\n  let m;const re=/href=\"\\/book\\/(\\d+)\"[^>]*>([^<]{2,60})</g;\n  while((m=re.exec(html))){\n    if(seen[m[1]])continue;const title=t(m[2]);if(!title)continue;seen[m[1]]=1;\n    out.push({id:m[1],title:title.slice(0,200),cover:BASE+'/static/upload/book/'+m[1]+'/cover.jpg'});\n    if(out.length>=60)break;\n  }\n  return out;\n}\nfunction catUrl(id,page){\n  const p=page||1;\n  if(id==='update')return BASE+'/update'+(p>1?('?page='+p):'');\n  if(id==='rank')return BASE+'/rank';\n  if(id==='end0')return BASE+'/booklist?end=0&page='+p;\n  if(id==='end1')return BASE+'/booklist?end=1&page='+p;\n  if(id&&id.indexOf('tag:')===0)return BASE+'/booklist/'+encodeURIComponent(id.slice(4))+'?page='+p;\n  return BASE+'/booklist?page='+p;\n}\nasync function home(){\n  const html=await fetchHtml(BASE+'/');\n  const items=parseCards(html);\n  if(!items.length)throw host.error('E_PARSE','首页没解析出漫画');\n  return {categories:CATS,items:items};\n}\nasync function category(args){\n  const id=(args&&args.id)||'all';const page=(args&&args.page)||1;\n  if(id==='rank'&&page>1)return {items:[],hasMore:false};\n  const html=await fetchHtml(catUrl(id,page));\n  const items=parseCards(html);\n  return {items:items,hasMore:items.length>=20};\n}\nasync function search(args){\n  const kw=t(args&&args.keyword);const page=(args&&args.page)||1;\n  if(!kw)return {items:[],hasMore:false};\n  const html=await fetchHtml(BASE+'/search?keyword='+encodeURIComponent(kw)+(page>1?('&page='+page):''));\n  const items=parseCards(html);\n  return {items:items,hasMore:false};\n}\nasync function detail(args){\n  const id=t(args&&args.id).replace(/[^0-9]/g,'');\n  if(!id)throw host.error('E_NOT_FOUND','缺少漫画 id');\n  const html=await fetchHtml(BASE+'/book/'+id);\n  const title=t((html.match(/<div class=\"info\">[\\s\\S]*?<h1>([\\s\\S]*?)<\\/h1>/)||[])[1]);\n  const author=t((html.match(/作者：([^<]+)/)||[])[1]);\n  const desc=t((html.match(/<p class=\"content\"[^>]*>([\\s\\S]*?)<\\/p>/)||[])[1]);\n  const statusRaw=t((html.match(/状态：<span>([^<]+)<\\/span>/)||[])[1]);\n  const tags=[];let tm;const tre=/href=\"\\/booklist\\/\\?tag=([^\"&]+)\"[^>]*>([^<]+)</g;\n  while((tm=tre.exec(html))){const tag=t(tm[2]);if(tag&&tags.indexOf(tag)<0)tags.push(tag);}\n  const chapters=[];const seen={};let m;\n  const re=/href=\"\\/chapter\\/(\\d+)\"[^>]*>([\\s\\S]*?)<\\/a>/g;\n  while((m=re.exec(html))){\n    const name=t(m[2]);\n    if(!name||name==='开始阅读')continue;\n    if(seen[m[1]])continue;seen[m[1]]=1;\n    chapters.push({id:m[1],name:name.slice(0,120)});\n  }\n  if(!chapters.length)throw host.error('E_PARSE','没解析出章节');\n  return {id:id,title:title,cover:BASE+'/static/upload/book/'+id+'/cover.jpg',author:author,desc:desc,tags:tags,\n    status:(statusRaw.indexOf('完结')>=0?'completed':'ongoing'),chapters:chapters};\n}\nasync function pages(args){\n  const cid=t((args&&(args.chapterId||args.id))||'').replace(/[^0-9]/g,'');\n  if(!cid)throw host.error('E_NOT_FOUND','缺少章节 id');\n  const html=await fetchHtml(BASE+'/chapter/'+cid);\n  const images=[];const seen={};let m;\n  const re=/data-original=\"([^\"]+)\"/g;\n  while((m=re.exec(html))){\n    let u=m[1].replace(/&amp;/g,'&');\n    if(u.indexOf('//')===0)u='https:'+u;\n    if(u.charAt(0)==='/')u=BASE+u;\n    if(seen[u])continue;seen[u]=1;images.push(u);\n  }\n  if(!images.length)throw host.error('E_PARSE','章节没解析出图片');\n  return {headers:{Referer:BASE+'/chapter/'+cid,'User-Agent':UA},images:images.slice(0,2000)};\n}\nexport default {home:home,category:category,search:search,detail:detail,pages:pages};\n"
+  }
+}

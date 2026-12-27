@@ -207,6 +207,15 @@
       "adult": true,
       "description": "麻豆分类/搜索/播放（成人内容）。播放地址由源站下发，带时效。",
       "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/madou-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.jjmhw",
+      "name": "漫小肆韩漫",
+      "version": "1.0.0",
+      "type": "comic",
+      "adult": true,
+      "description": "漫小肆韩漫分类/搜索/章节阅读，成人内容。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/jjmhw-1.0.0.idjplugin"
     }
   ]
 }
