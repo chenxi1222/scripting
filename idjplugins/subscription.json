@@ -58,65 +58,65 @@
   {
    "id": "com.idj.bika",
    "name": "哔咔漫画",
-   "version": "1.1.0",
+   "version": "1.1.1",
    "type": "comic",
    "adult": true,
    "description": "哔咔漫画日/周/月榜、随机、收藏、分类/搜索/章节阅读，成人内容。需在插件设置填哔咔账号密码登录，token 本地保存。",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/bika-1.1.0.idjplugin"
+   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/bika-1.1.1.idjplugin"
   },
   {
    "id": "com.idj.jmcomic",
    "name": "禁漫天堂",
-   "version": "1.0.0",
+   "version": "1.0.1",
    "type": "comic",
    "adult": true,
    "description": "禁漫天堂分类/搜索/章节阅读，成人内容。可填账号密码登录。",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/jmcomic-1.0.0.idjplugin"
+   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/jmcomic-1.0.1.idjplugin"
   },
   {
    "id": "com.idj.wnacg",
    "name": "绅士漫画",
-   "version": "1.0.0",
+   "version": "1.0.1",
    "type": "comic",
    "adult": true,
    "description": "绅士漫画更新/排行/分类/搜索/阅读，成人内容。韩漫需登录。",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/wnacg-1.0.0.idjplugin"
+   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/wnacg-1.0.1.idjplugin"
   },
   {
    "id": "com.idj.dm5",
    "name": "动漫屋",
-   "version": "1.0.0",
+   "version": "1.0.1",
    "type": "comic",
    "adult": false,
    "description": "动漫屋分类/搜索/章节阅读。付费/VIP 章节需登录：插件详情点登录（站内网页登录），登录后可看。",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/dm5-1.0.0.idjplugin"
+   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/dm5-1.0.1.idjplugin"
   },
   {
    "id": "com.idj.bilinovel",
    "name": "哔哩轻小说",
-   "version": "1.0.0",
+   "version": "1.0.1",
    "type": "novel",
    "adult": false,
    "description": "哔哩轻小说 bilinovel.com 分类/搜索/章节阅读，支持登录；主站被拦截时自动切 bilinovel.net / tw.linovelib.com 镜像。",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/bilinovel-1.0.0.idjplugin"
+   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/bilinovel-1.0.1.idjplugin"
   },
   {
    "id": "com.idj.baozimanhua",
    "name": "包子漫画",
-   "version": "1.0.0",
+   "version": "1.0.1",
    "type": "comic",
    "adult": false,
    "description": "包子漫画分类/搜索/章节阅读，多镜像自动切换。可在插件详情点登录（网页登入）同步专属书架，不登录也能看公开内容。",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/baozimanhua-1.0.0.idjplugin"
+   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/baozimanhua-1.0.1.idjplugin"
   },
   {
    "id": "com.idj.copymanga",
    "name": "拷贝漫画",
-   "version": "1.0.0",
+   "version": "1.0.1",
    "type": "comic",
    "adult": false,
    "description": "拷贝漫画推荐/更新/排行/分类/搜索/章节阅读。可在插件设置填账号密码登录（或点登录网页登录），登录后可看/同步网站收藏；不填也能看公开内容。",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/copymanga-1.0.0.idjplugin"
+   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/copymanga-1.0.1.idjplugin"
   }
  ]
 }
