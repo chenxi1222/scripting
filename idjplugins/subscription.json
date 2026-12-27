@@ -108,6 +108,69 @@
    "adult": false,
    "description": "拷贝漫画推荐/更新/排行/分类/搜索/章节阅读。",
    "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/copymanga-1.0.3.idjplugin"
+  },
+  {
+   "id": "com.idj.insav.auto",
+   "name": "INSAV",
+   "version": "1.1.4",
+   "type": "video",
+   "adult": true,
+   "description": "INSAV 分类/搜索/播放（成人内容）",
+   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/insav-auto-1.1.4.idjplugin"
+  },
+  {
+   "id": "com.idj.dsp91.auto",
+   "name": "91短视频",
+   "version": "1.1.7",
+   "type": "video",
+   "adult": true,
+   "description": "91短视频分类/搜索/播放（成人内容）",
+   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/dsp91-auto-1.1.7.idjplugin"
+  },
+  {
+   "id": "com.iduanju.video.nnss88",
+   "name": "KKAV",
+   "version": "1.0.0",
+   "type": "video",
+   "adult": true,
+   "description": "nnss88 发布页 → KKAV 视频源：自动跟随轮换域名，首页分类、频道分页、搜索、详情线路、HLS/MP4 播放",
+   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/nnss88-1.0.0.idjplugin"
+  },
+  {
+   "id": "com.idj.tangxin.official",
+   "name": "糖心Vlog",
+   "version": "1.0.8",
+   "type": "video",
+   "adult": true,
+   "description": "糖心Vlog 分类/搜索/播放（成人内容）",
+   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/tangxin-auto-1.0.8.idjplugin"
+  },
+  {
+   "id": "com.idj.aigo",
+   "name": "爱果短剧",
+   "version": "1.0.4",
+   "type": "shortdrama",
+   "adult": true,
+   "description": "爱果短剧分类/搜索/播放（成人内容）",
+   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/aigo-1.0.4.idjplugin"
+  },
+  {
+   "id": "com.iduanju.video.hhkan0",
+   "name": "好好看",
+   "version": "1.0.0",
+   "type": "video",
+   "adult": false,
+   "description": "好好看（hhkan0.com）idj1 视频源：首页分类、频道列表与筛选、搜索、详情选集、播放直链",
+   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/hhkan0-1.0.0.idjplugin"
+  },
+  {
+   "id": "com.idj.qysq.auto",
+   "name": "妻友社区",
+   "version": "1.0.9",
+   "type": "video",
+   "adult": true,
+   "description": "妻友社区分类/搜索/播放（成人内容）",
+   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/qysq-1.0.9.idjplugin"
   }
  ]
 }
