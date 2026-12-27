@@ -58,20 +58,20 @@
   {
    "id": "com.idj.bika",
    "name": "哔咔漫画",
-   "version": "1.1.1",
+   "version": "1.1.2",
    "type": "comic",
    "adult": true,
    "description": "哔咔漫画日/周/月榜、随机、收藏、分类/搜索/章节阅读，成人内容。需在插件设置填哔咔账号密码登录，token 本地保存。",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/bika-1.1.1.idjplugin"
+   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/bika-1.1.2.idjplugin"
   },
   {
    "id": "com.idj.jmcomic",
    "name": "禁漫天堂",
-   "version": "1.0.1",
+   "version": "1.0.2",
    "type": "comic",
    "adult": true,
    "description": "禁漫天堂分类/搜索/章节阅读，成人内容。可填账号密码登录。",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/jmcomic-1.0.1.idjplugin"
+   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/jmcomic-1.0.2.idjplugin"
   },
   {
    "id": "com.idj.wnacg",
@@ -112,11 +112,11 @@
   {
    "id": "com.idj.copymanga",
    "name": "拷贝漫画",
-   "version": "1.0.1",
+   "version": "1.0.2",
    "type": "comic",
    "adult": false,
    "description": "拷贝漫画推荐/更新/排行/分类/搜索/章节阅读。可在插件设置填账号密码登录（或点登录网页登录），登录后可看/同步网站收藏；不填也能看公开内容。",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/copymanga-1.0.1.idjplugin"
+   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/copymanga-1.0.2.idjplugin"
   }
  ]
 }

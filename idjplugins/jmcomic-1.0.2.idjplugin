@@ -1,0 +1,56 @@
+{
+ "manifest": {
+  "schema": 1,
+  "id": "com.idj.jmcomic",
+  "name": "禁漫天堂",
+  "version": "1.0.2",
+  "author": {
+   "name": "community"
+  },
+  "description": "禁漫天堂分类/搜索/章节阅读，成人内容。可在插件设置填账号密码登录，token 本地保存；不填也能看公开内容。",
+  "type": "comic",
+  "adult": true,
+  "minAppVersion": "1.5",
+  "entry": "main.js",
+  "permissions": {
+   "http": [
+    "*.cdngwc.net",
+    "*.cdnhth.net",
+    "*.18comic.vip"
+   ],
+   "media": [
+    "*.18comic.vip"
+   ]
+  },
+  "capabilities": [
+   "home",
+   "category",
+   "search",
+   "detail",
+   "pages",
+   "accountProfile"
+  ],
+  "settings": [
+   {
+    "key": "account",
+    "name": "禁漫账号",
+    "type": "text",
+    "default": ""
+   },
+   {
+    "key": "password",
+    "name": "禁漫密码",
+    "type": "text",
+    "default": ""
+   }
+  ],
+  "integrity": {
+   "files": {
+    "main.js": "sha256-ufRF8Mw6j8LWM+q87sJk/fr4zjRaMHEyK0DG4j2Etxw="
+   }
+  }
+ },
+ "files": {
+  "main.js": "const HOSTS=['https://www.cdngwc.net','https://www.cdnhth.net'];\nconst IMG='https://cdn-msp.18comic.vip';\nconst SECRET='diosfjckwpqpdfjkvnqQjsik';\nconst DATA_SECRET='185Hcomic3PAPP7R';\nconst CATS=[\n {id:'latest',name:'最新上传'},{id:'o:mr',name:'最近更新'},{id:'o:tf',name:'最多爱心'},\n {id:'cat:single',name:'单本'},{id:'cat:doujin',name:'同人'},{id:'cat:short',name:'短篇'},\n {id:'cat:hanman',name:'韩漫'},{id:'cat:another',name:'其他类'},{id:'cat:meiman',name:'English'}\n];\nfunction sget(k){try{return host.storage.get(k);}catch(e){return null;}}\nfunction sset(k,v){try{host.storage.set(k,v);}catch(e){}}\nfunction ts(){return String(Math.floor(Date.now()/1000));}\nfunction headers(t,auth){\n  const h={token:host.crypto.md5(t+SECRET),tokenparam:t+',2.1.15','User-Agent':'Mozilla/5.0'};\n  if(auth)h.Authorization='Bearer '+auth;\n  return h;\n}\nfunction decrypt(data,t){\n  const key=host.crypto.md5(t+DATA_SECRET);\n  const text=host.crypto.aes({mode:'ecb',op:'decrypt',key:key,data:data,in:'base64',out:'utf8'});\n  return JSON.parse(text);\n}\nasync function raw(path,method,body,auth){\n  let lastErr=null;\n  for(let i=0;i<HOSTS.length;i++){\n    const t=ts();\n    try{\n      const opts={url:HOSTS[i]+path,method:method||'GET',headers:headers(t,auth),timeout:12000};\n      if(body){opts.body=body;opts.headers['Content-Type']='application/x-www-form-urlencoded';}\n      const r=await host.http.request(opts);\n      const j=r.json||JSON.parse(r.body||r.text||'{}');\n      if(j.code!==200)throw host.error('E_NETWORK','禁漫接口错误 '+(j.errorMsg||j.code));\n      return typeof j.data==='string'&&j.data?decrypt(j.data,t):j.data;\n    }catch(e){lastErr=e;}\n  }\n  throw lastErr||host.error('E_NETWORK','禁漫接口无响应');\n}\nasync function login(){\n  const st=host.settings||{};\n  const user=String(st.account||'').trim(),pass=String(st.password||'');\n  if(!user||!pass)return null;\n  const body='username='+encodeURIComponent(user)+'&password='+encodeURIComponent(pass);\n  const d=await raw('/login','POST',body);\n  const token=d&&(d.jwt_token||d.token);\n  if(token){sset('token',token);sset('account',user);}\n  return token||null;\n}\nasync function api(path){\n  let token=sget('token');\n  try{return await raw(path,'GET',null,token);}\n  catch(e){\n    const st=host.settings||{};\n    if(st.account&&st.password){token=await login();if(token)return raw(path,'GET',null,token);}\n    throw e;\n  }\n}\nfunction cover(id){return IMG+'/media/albums/'+id+'.jpg';}\nfunction items(list){\n  return (list||[]).map(function(x){\n    return {id:String(x.id),title:String(x.name||x.id).slice(0,200),cover:cover(x.id),\n      author:String(x.author||''),remarks:x.adddate||''};\n  });\n}\nasync function home(){\n  const d=await api('/latest?page=1');\n  const list=Array.isArray(d)?d:(d.content||[]);\n  if(!list.length)throw host.error('E_PARSE','首页没解析出漫画');\n  return {categories:CATS,items:items(list)};\n}\nasync function category(args){\n  const id=(args&&args.id)||'latest',page=(args&&args.page)||1;\n  let d;\n  if(id==='latest')d=await api('/latest?page='+page);\n  else if(id.indexOf('cat:')===0)d=await api('/categories/filter?o=mr&t='+encodeURIComponent(id.slice(4))+'&page='+page);\n  else if(id.indexOf('o:')===0)d=await api('/categories/filter?o='+id.slice(2)+'&t=a&page='+page);\n  else d=await api('/latest?page='+page);\n  const list=Array.isArray(d)?d:(d.content||[]);\n  return {items:items(list),hasMore:list.length>=20};\n}\nasync function search(args){\n  const kw=String((args&&args.keyword)||'').trim(),page=(args&&args.page)||1;\n  if(!kw)return {items:[],hasMore:false};\n  const d=await api('/search?search_query='+encodeURIComponent(kw)+'&o=mr&t=a&page='+page);\n  const list=d.content||[];\n  return {items:items(list),hasMore:page*list.length<(d.total||0)&&list.length>0};\n}\nasync function detail(args){\n  const id=String((args&&args.id)||'');\n  const d=await api('/album?id='+encodeURIComponent(id));\n  let chapters=[];\n  if(d.series&&d.series.length){\n    chapters=d.series.map(function(s,i){return {id:String(s.id),name:String(s.name||('第'+(i+1)+'话')).slice(0,120)};});\n  }else chapters=[{id:id,name:'全一话'}];\n  return {id:id,title:String(d.name||id).slice(0,200),cover:cover(id),\n    author:(d.author||[]).join(' / '),tags:d.tags||[],description:String(d.description||''),\n    status:'ongoing',chapters:chapters};\n}\nfunction segments(aid,filename){\n  const id=parseInt(aid,10);\n  if(!id||id<220980)return 0;\n  const name=filename.replace(/\\.[^.]+$/,'');\n  if(/\\.gif$/i.test(filename))return 0;\n  const h=host.crypto.md5(String(aid)+name);\n  const n=h.charCodeAt(h.length-1);\n  if(id<268850)return (n%10)*2+2;\n  return (n%8)*2+2;\n}\nasync function pages(args){\n  const id=String((args&&(args.chapterId||args.id))||'');\n  const d=await api('/chapter?id='+encodeURIComponent(id));\n  const imgs=(d.images||[]).map(function(f){\n    const url=IMG+'/media/photos/'+id+'/'+f;\n    const seg=segments(id,f);\n    return seg?{url:url,transform:{type:'stripes',segments:seg}}:url;\n  });\n  if(!imgs.length)throw host.error('E_PARSE','章节没有图片');\n  return {headers:{Referer:'https://18comic.vip/'},images:imgs};\n}\nasync function accountProfile(){\n  const st=host.settings||{};\n  let token=sget('token');\n  if(!token&&(st.account&&st.password))token=await login();\n  if(!token)return {loggedIn:false};\n  return {loggedIn:true,name:String(sget('account')||st.account||'禁漫账号')};\n}\nexport default {home:home,category:category,search:search,detail:detail,pages:pages,accountProfile:accountProfile};\n"
+ }
+}
