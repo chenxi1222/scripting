@@ -146,15 +146,6 @@
    "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/tangxin-auto-1.0.8.idjplugin"
   },
   {
-   "id": "com.iduanju.video.hhkan0",
-   "name": "好好看",
-   "version": "1.0.0",
-   "type": "video",
-   "adult": false,
-   "description": "好好看（hhkan0.com）idj1 视频源：首页分类、频道列表与筛选、搜索、详情选集、播放直链",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/hhkan0-1.0.0.idjplugin"
-  },
-  {
    "id": "com.idj.qysq.auto",
    "name": "妻友社区",
    "version": "1.0.9",
