@@ -146,15 +146,6 @@
    "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/tangxin-auto-1.0.8.idjplugin"
   },
   {
-   "id": "com.idj.aigo",
-   "name": "爱果短剧",
-   "version": "1.0.4",
-   "type": "shortdrama",
-   "adult": true,
-   "description": "爱果短剧分类/搜索/播放（成人内容）",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/aigo-1.0.4.idjplugin"
-  },
-  {
    "id": "com.iduanju.video.hhkan0",
    "name": "好好看",
    "version": "1.0.0",
