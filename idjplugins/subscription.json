@@ -153,6 +153,51 @@
    "adult": true,
    "description": "妻友社区分类/搜索/播放（成人内容）",
    "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/qysq-1.0.9.idjplugin"
+  },
+  {
+   "id": "com.idj.live.bilibili",
+   "name": "哔哩哔哩直播",
+   "version": "1.0.0",
+   "type": "live",
+   "adult": false,
+   "description": "哔哩哔哩直播三级分类/推荐/搜索/播放，匿名接口，取流避 mcdn 优先 HLS。",
+   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/live-bilibili-1.0.0.idjplugin"
+  },
+  {
+   "id": "com.idj.live.douyu",
+   "name": "斗鱼直播",
+   "version": "1.0.0",
+   "type": "live",
+   "adult": false,
+   "description": "斗鱼直播：分类、推荐、搜索与本地签名直连取流（默认超清720P，含 VPS 中转兜底）",
+   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/live-douyu-1.0.0.idjplugin"
+  },
+  {
+   "id": "com.idj.live.huya",
+   "name": "虎牙直播",
+   "version": "1.0.0",
+   "type": "live",
+   "adult": false,
+   "description": "虎牙直播：分类、推荐、搜索与 profileRoom 本地重签名取流（默认封顶超清2000，FLV优先）",
+   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/live-huya-1.0.0.idjplugin"
+  },
+  {
+   "id": "com.idj.live.kuaishou",
+   "name": "快手直播",
+   "version": "1.0.0",
+   "type": "live",
+   "adult": false,
+   "description": "快手直播推荐/分类/搜索主播/播放，匿名接口，取流优先列表签名地址（默认最高档）。",
+   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/live-kuaishou-1.0.0.idjplugin"
+  },
+  {
+   "id": "com.idj.live.tv",
+   "name": "电视直播",
+   "version": "1.0.0",
+   "type": "live",
+   "adult": false,
+   "description": "电视直播 GNTV 频道清单（港台/国际/央视卫视/地方），含 http 地址，同名多源由宿主切换。",
+   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/live-tv-1.0.0.idjplugin"
   }
  ]
 }
