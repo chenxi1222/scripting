@@ -225,6 +225,15 @@
    "adult": true,
    "description": "哔咔漫画分类/搜索/章节阅读，成人内容。需在插件设置填哔咔账号密码登录，token 本地保存。",
    "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/bika-1.0.0.idjplugin"
+  },
+  {
+   "id": "com.idj.jmcomic",
+   "name": "禁漫天堂",
+   "version": "1.0.0",
+   "type": "comic",
+   "adult": true,
+   "description": "禁漫天堂分类/搜索/章节阅读，成人内容。可填账号密码登录。",
+   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/jmcomic-1.0.0.idjplugin"
   }
  ]
 }
