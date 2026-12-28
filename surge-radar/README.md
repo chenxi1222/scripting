@@ -1,35 +1,33 @@
-# Surge Radar 1.0.0
+# Surge Radar 2.0.0
 
-Loon Radar 3.8.0 的 Surge 版：大号网络诊断雷达（小/中/大组件），手动检测，隐藏 IP。保留原版雷达 UI：流媒体/AI 服务 12 项可达性与地区推断、出口 IP 纯净度仪表、DNS 状态、累计流量、请求数、活跃请求、内存、当前出口延迟手动测速。
+LoonRadar（zinhan666/LoonRadar）v8.0.7 功能的 Surge 版，后续跟随上游更新。数据源 Surge 本机 MCP `http://127.0.0.1:6171/v1/mcp`（必须 initialize 握手 + session），http-api Key 在设置页填、只存钥匙串、无硬编码。手动检测，隐藏 IP 与节点名（只显示地区）。
+
+## 功能
+
+- **出口地图**：大号组件地图布局（竖屏半幅）+ 应用内概览页，离线粗粒度大陆多边形本地绘制、标出口城市，无瓦片请求，包体积仅坐标表；城市不在表内时标首都近似并注明。
+- **服务分区**：流媒体 / AI 各 6 项，分栏进度条 + 待核（已测地区未知）/ 待补（未测）计数 + 风险待核（数据源无评分）；点分区标题或诊断页按钮单独重测该区，保留另一区。
+- **测速组**：测速页选策略组，`test_policies` 测组内全部节点（上限 20）；组件 ↻ 测该组当前节点（未选组测根组 PROXY）。
+- **节点流量排行（近似）**：`list_requests` 近期请求按节点归因 + `dump_runtime_data traffic` connector 总量对账参考，标注口径；中号组件参数填「排行」显示。
+- **下载测速**：手动触发，轻测 4 MiB / 深测 25 MiB（speed.cloudflare.com），失败保留历史（最多 10 条）。
+- **应用内多页**：概览（地图/服务状态/排行/刷新诊断）/ 测速 / 诊断 / 设置。
+- **组件参数布局**：小组件参数填「地图 / 经典 / 紧凑 / 排行」覆盖设置页默认布局。
+- **刷新诊断**：记录最近组件刷新时间/尺寸/结果，概览页查看。
+- **四尺寸协同补测**：快照缺失/过期时各尺寸错峰补一个分区（AI 优先），全局 15 分钟锁、每轮 6 项耗流量克制，设置页可关。
+
+## 降级说明（Surge 接口限制，不编造）
+
+- 内存无总量接口，只显示已用，不显示百分比。
+- 无请求来源细分（应用/进程维度拿不到）。
+- 无节点级精确字节，排行是请求归因近似口径，非精确对账。
+- 无隧道连接时长接口，不显示。
 
 ## 安装
 
-1. Scripting 导入 `surge-radar.zip`。
-2. Surge 配置 `[General]` 需有 `http-api = <key>@0.0.0.0:6171` 且 `http-api-mcp = true`。
-3. 运行脚本，在设置页填 http-api Key（只存本机钥匙串，不回显），验证通过后添加小组件。
-4. 大组件右上卡片点 ↻ 手动测速；底部 IP 检测点按重查 IP；完整联网检测在设置页手动触发。
+1. Scripting 导入本项目。
+2. Surge 配置 `[General]` 需 `http-api = <key>@0.0.0.0:6171` 且 `http-api-mcp = true`。
+3. 运行脚本，设置页填 http-api Key 验证保存，添加小/中/大组件。
 
-## 数据源映射（Loon → Surge 本机 MCP `http://127.0.0.1:6171/v1/mcp`）
+## 未真机验证
 
-| 原版 | Surge 版 |
-|---|---|
-| loon_status | `get_status`（mode/profile） |
-| loon_policy_list | `list_policy_groups`（name/selected/options） |
-| 全球手动组 | 根策略组 PROXY（容忍粗体等装饰字符匹配），地区只显示不回显节点名 |
-| loon_benchmark_node | `test_policies {policies:[node], test:"latency"}`，仅手动触发 |
-| loon_dns_query A/AAAA | `dns_lookup example.net` 一次返回 v4/v6/server（DoQ/DoH/DoH3 识别） |
-| loon_rule_match_batch | 逐个 `match_rule`（12 个并行），取 final 节点推断地区 |
-| loon_request_stats | `list_requests`（recent/active 计数；observed 按 remoteHost+policyName 归因）+ `dump_runtime_data traffic`（connector in/out 求和为累计流量） |
-| loon_memory | `dump_runtime_data performance` 的 `memory-bytes` |
-
-小组件服务卡：OpenAI / YouTube / Japan / Singapore 组（模糊匹配组名，找不到显示「未找到」）。
-
-## 与原版差异 / 未真机验证
-
-- Surge 无内存总量接口，内存只显示已用字节，不显示百分比（不编造）。
-- `test_policies` 返回格式未真机确认，解析兼容 results 字典/数组、latency/ms/delay 字段与 "123 ms" 字符串；测不出时显示测速失败。
-- `list_requests` 的 startDate 格式未确认，observed 归因做了容错（时间解析失败时不过滤）。
-- 累计流量为各 connector 计数求和，与 Surge 界面口径可能略有差异。
-- 模式胶囊链接 `surge://` 未验证能否唤起 Surge。
-- IP 查询仍访问 ipapi.is / IPQuery / ipwho.is / IPinfo（手动触发，各服务可见请求来源 IP）；完整检测访问 12 个服务首页。结果缓存 1 小时，策略变化自动失效。
-- 其余接口结构（get_status/list_policy_groups/match_rule/dns_lookup/list_requests/dump_runtime_data）已于 2026-12-23 用连接器实测返回结构。
+- `test_policies` 返回格式（解析兼容 results 字典/数组与多种延迟字段）、`list_requests` 字节字段有无、Canvas 地图绘制与大号布局高度、组件参数读取、协同补测锁与错峰、下载测速端点可达性。
+- IP 查询访问 ipapi.is / IPQuery / ipwho.is / IPinfo，服务检测访问 12 个服务首页，结果缓存 1 小时、策略变化失效。

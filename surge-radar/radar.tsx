@@ -1,8 +1,9 @@
 import { HStack,VStack,ZStack,Text,Spacer,Image,Button,Link,Capsule,RoundedRectangle,Path,Script } from 'scripting'
 import type { Color, DynamicShapeStyle } from 'scripting'
-import { RefreshIntent, IPRefreshIntent } from './app_intents'
+import { RefreshIntent, IPRefreshIntent, MediaRetestIntent, AIRetestIntent } from './app_intents'
 import { region, testTime, rootGroup } from './client'
-import { snapshot,sites } from './checks'
+import { snapshot,sites,sectionStats,speedHistory } from './checks'
+import { ExitMap } from './map'
 
 const blue:DynamicShapeStyle={light:'#216EC6',dark:'#78B8FF'},purple:DynamicShapeStyle={light:'#7153C4',dark:'#B6A5FF'},green:DynamicShapeStyle={light:'#087A52',dark:'#60DFAB'}
 const amber:DynamicShapeStyle={light:'#99520B',dark:'#FFC579'}
@@ -11,10 +12,6 @@ const flex={maxWidth:'infinity' as const,alignment:'leading' as const}
 const column={minWidth:0,maxWidth:'infinity' as const,alignment:'center' as const}
 function divider(height:number) {
   return <Capsule frame={{width:0.5,height}} fill={{light:'#D0DAE9',dark:'#49505E'}}/>
-}
-function serviceCount(results:string[],start:number) {
-  const group=results.slice(start,start+6).filter(v=>v && v!=='未测')
-  return group.length ? group.filter(v=>v==='可达').length+'/'+group.length : '未测'
 }
 function cityLabel(city:string) {
   return city.replace(/^HK Hong Kong$/i,'HK 香港').replace(/^SG Singapore$/i,'SG 新加坡')
@@ -90,15 +87,20 @@ export function Radar(p:any) {
       </VStack>
     </HStack>
   }
-  const section=(i:number) => <VStack spacing={tileGap} padding={8} frame={flex} background={panel()}>
-    {title(i?'sparkles':'play.rectangle.fill',i?'AI 服务':'流媒体',i?purple:blue,serviceCount(checks,i))}
+  const section=(i:number) => { const st=sectionStats(last,i)
+    const extra=st.tested?st.ok+'/'+st.tested+(st.pending?' 待核'+st.pending:'')+(st.missing?' 待补'+st.missing:''):'未测'
+    return <VStack spacing={tileGap} padding={8} frame={flex} background={panel()}>
+    <Button intent={i?AIRetestIntent(undefined):MediaRetestIntent(undefined)} buttonStyle="plain">{title(i?'sparkles':'play.rectangle.fill',i?'AI 服务 ↻':'流媒体 ↻',i?purple:blue,extra)}</Button>
+    <HStack spacing={0} frame={{height:3}}>
+      <Capsule frame={{width:Math.max(0,(st.ok/6)*120),height:3}} fill={i?purple:blue}/>
+      <Capsule frame={{maxWidth:'infinity',height:3}} fill={{light:'#D0DAE9',dark:'#49505E'}}/>
+    </HStack>
     <HStack spacing={tileGap}>{tile(i)}{tile(i+1)}</HStack>
     <HStack spacing={tileGap}>{tile(i+2)}{tile(i+3)}</HStack>
     <HStack spacing={tileGap}>{tile(i+4)}{tile(i+5)}</HStack>
-  </VStack>
+  </VStack> }
   const label=(s:string,c:Color|DynamicShapeStyle=ink)=><Text font={10} foregroundStyle={c} lineLimit={1} minScaleFactor={0.65}>{s}</Text>
   const dns = (d:any)=>d?.ok?'✓':d?.empty?'空':d?'失败':'—'
-  const pct = Math.round(Math.min(1,Math.max(0,p.memRatio ?? 0))*100)
   const delay = p.delay === '点刷新' ? '待测速' : p.delay
   const tested = testTime(p.rows)
   return <VStack spacing={rowGap} padding={{horizontal:12,vertical:11}} frame={{maxWidth:'infinity',maxHeight:'infinity',alignment:'center'}}>
@@ -110,7 +112,7 @@ export function Radar(p:any) {
       <Link url={p.setupURL}>{label('设置 ›',blue)}</Link>
       <Link url="surge://"><Text font={10} foregroundStyle="#FFFFFF" padding={{horizontal:8,vertical:4}} background={<Capsule fill="#1869C9"/>}>{p.mode}</Text></Link>
     </HStack>
-    <HStack spacing={3} padding={{horizontal:6,vertical:8}} background={panel()}>
+    {p.layout==='map' ? null : <HStack spacing={3} padding={{horizontal:6,vertical:8}} background={panel()}>
       {metric('arrow.down.circle.fill','累计下载',green,p.download)}
       {divider(23)}
       {metric('arrow.up.circle.fill','累计上传',amber,p.upload)}
@@ -119,8 +121,9 @@ export function Radar(p:any) {
       {divider(23)}
       {metric('link','活跃请求',purple,String(p.active ?? '—'))}
       {divider(23)}
-      {metric('memorychip',p.memRatio==null?'内存':'内存 '+pct+'%',pct>=85?amber:blue,p.memory)}
-    </HStack>
+      {metric('memorychip','内存已用',blue,p.memory)}
+    </HStack>}
+    {p.layout==='map' ? <VStack padding={6} background={panel()}><ExitMap ip={ip} height={86}/></VStack> : null}
     <HStack spacing={rowGap}>
       <HStack spacing={6} padding={8} frame={flex} background={panel()}>
         <VStack alignment="leading" spacing={4} frame={diagnostic}>
@@ -139,19 +142,19 @@ export function Radar(p:any) {
           <Spacer minLength={0}/>
           <Image systemName="arrow.clockwise" font={11} foregroundStyle={purple}/>
         </HStack></Button>
-        {label(tested?'上次测速 · '+tested:'点击 ↻ 测速',muted)}
+        {label((tested?'上次测速 · '+tested:'点击 ↻ 测速')+(speedHistory()[0]?' · ↓'+speedHistory()[0].mbps+' Mbps':''),muted)}
         </VStack>
       </VStack>
     </HStack>
     <HStack spacing={rowGap}>{section(0)}{section(6)}</HStack>
-    <HStack spacing={3} padding={{horizontal:6,vertical:7}} background={panel()}>
+    {p.layout==='map' ? null : <HStack spacing={3} padding={{horizontal:6,vertical:7}} background={panel()}>
       {property(ip?.asn && ip.isp?.length>11?'ASN':'ISP / 机构',shortISP(ip),blue)}
       {divider(19)}
       {property('IP 属性',ip?.kind==='未知'?'未分类':ip?.kind??'—')}
       {divider(19)}
       {property('纯净评分',ip?.score==null?'—':ip.score+' 分')}
       {divider(19)}
-      {property('估算风险',ip?.risk??'—',ip?.risk==='高风险'?{light:'#BC3030',dark:'#FF8383'}:ip?.risk==='中风险'?amber:ip?.risk==='低风险'?green:muted)}
+      {property('估算风险',ip?.score==null&&ip?'风险待核':ip?.risk??'—',ip?.risk==='高风险'?{light:'#BC3030',dark:'#FF8383'}:ip?.risk==='中风险'?amber:ip?.risk==='低风险'?green:muted)}
       {divider(19)}
       <VStack frame={column}>
         <Button intent={IPRefreshIntent(undefined)} buttonStyle="plain">
@@ -164,6 +167,6 @@ export function Radar(p:any) {
           </VStack>
         </Button>
       </VStack>
-    </HStack>
+    </HStack>}
   </VStack>
 }

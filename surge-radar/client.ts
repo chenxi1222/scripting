@@ -57,7 +57,7 @@ async function handshake(key:string) {
   session = {key, sid:null, protocol:'2025-11-25'}
   const {res, requestId, sid} = await post(key, 'initialize', {
     protocolVersion:'2025-11-25', capabilities:{},
-    clientInfo:{name:'surge-radar', version:'1.0.0'}}, 8000)
+    clientInfo:{name:'surge-radar', version:'2.0.0'}}, 8000)
   if (!res.ok) { session = null; throw Error('握手失败') }
   const v = await parseRpc(res, requestId)
   if (!v?.result?.protocolVersion) { session = null; throw Error('握手失败') }
@@ -138,12 +138,17 @@ export function resolve(rows: any[], group: string): { node?: string, label?: st
   if (['PROXY','—','FINAL','DEFAULT'].includes(name)) return {label:'未选择'}
   return {node:name}
 }
+export function nodeRegion(name: string) {
+  if (name === 'DIRECT') return '直连'
+  const i = areas.findIndex(([re]) => re.test(name))
+  const flags = ['🇭🇰','🇸🇬','🇯🇵','🇺🇸','🇹🇼','🇰🇷','🇬🇧','🇩🇪','🇦🇺','🇨🇳']
+  return i < 0 ? '其他节点' : flags[i] + ' ' + areas[i][1]
+}
 export function region(rows: any[], group: string) {
   const {node:name, label} = resolve(rows,group)
   if (!name) return label ?? '—'
-  const i = areas.findIndex(([re]) => re.test(name))
-  const flags = ['🇭🇰','🇸🇬','🇯🇵','🇺🇸','🇹🇼','🇰🇷','🇬🇧','🇩🇪','🇦🇺','🇨🇳']
-  return i < 0 ? '已选择' : flags[i] + ' ' + areas[i][1]
+  const r = nodeRegion(name)
+  return r === '其他节点' ? '已选择' : r
 }
 
 const lastTest = 'surge.radar.manualLatency.v1'
@@ -168,23 +173,92 @@ export function latency(rows: any[] | null): string {
   return '点刷新'
 }
 
+// ---- 偏好（测速组 / 协同补测 / 默认布局）----
+export type Prefs = { speedGroup: string, autoFill: boolean, layout: string }
+const prefsSlot = 'surge.radar.prefs.v2'
+export function prefs(): Prefs {
+  try {
+    const v = JSON.parse(vault.get(prefsSlot) || 'null')
+    return { speedGroup: typeof v?.speedGroup === 'string' ? v.speedGroup : '',
+      autoFill: v?.autoFill !== false, layout: typeof v?.layout === 'string' ? v.layout : 'map' }
+  } catch { return { speedGroup: '', autoFill: true, layout: 'map' } }
+}
+export function savePrefs(p: Prefs) { vault.set(prefsSlot, JSON.stringify(p)) }
+
+// test_policies 返回格式未真机确认，兼容 results 字典/数组与多种延迟字段。
+export function parseLatency(data:any, node:string): string {
+  const result = data?.results?.[node] ?? data?.policies?.[node] ??
+    (Array.isArray(data?.results) ? data.results.find((x:any)=>(x?.name??x?.policy)===node) : undefined) ??
+    data?.result ?? data
+  const raw = result?.latency ?? result?.latencyMs ?? result?.delayMs ?? result?.ms ?? result?.delay ?? result
+  const ms = typeof raw === 'number' ? raw :
+    Number(/(?:^|[^\d.-])(\d+(?:\.\d+)?)\s*ms\b/i.exec(String(raw))?.[1])
+  if (Number.isFinite(ms) && ms > 0) return Math.max(1, Math.round(ms)) + ' ms'
+  if (/timeout|timed out|超时/i.test(String(raw))) return '超时'
+  return '测速失败'
+}
+async function testNodes(nodes:string[]): Promise<Record<string,string>> {
+  const out: Record<string,string> = {}
+  if (!nodes.length) return out
+  try {
+    const data = await read('test_policies',{policies:nodes,test:'latency'})
+    for (const n of nodes) out[n] = parseLatency(data,n)
+  } catch (e) {
+    const v = e instanceof Error && /timeout|abort/i.test(e.name) ? '超时' : '测速失败'
+    for (const n of nodes) out[n] = v
+  }
+  return out
+}
+// 测速组：测组内全部可选节点（上限 20，防一次打太多）；组名为空/不存在测根组。
+export async function measureGroup(group:string): Promise<{node:string,value:string,selected:boolean}[]> {
+  const rows = await policies()
+  const name = group && rows.some((r:any)=>r.name===group) ? group : rootGroup(rows)
+  const row = rows.find((r:any)=>r.name===name)
+  const options: string[] = Array.isArray(row?.options) ? row.options.slice(0,20) : []
+  const nodes = options.length ? options : [resolve(rows,name).node].filter(Boolean) as string[]
+  const values = await testNodes(nodes)
+  return nodes.map(n => ({node:n, value:values[n] ?? '测速失败', selected: row?.selected===n}))
+}
 // Only the button intent invokes this function. Never benchmark during timeline rendering.
 export async function measureSelected() {
-  const {node} = resolve(await policies(),'全球手动')
+  const rows = await policies()
+  const group = prefs().speedGroup
+  const {node} = resolve(rows, group && rows.some((r:any)=>r.name===group) ? group : rootGroup(rows))
   if (!node) return
-  let value = '测速失败'
-  try {
-    const data = await read('test_policies',{policies:[node],test:'latency'})
-    const result = data?.results?.[node] ?? data?.policies?.[node] ?? (Array.isArray(data?.results) ? data.results.find((x:any)=>(x?.name??x?.policy)===node) : undefined) ?? data?.result ?? data
-    const raw = result?.latency ?? result?.latencyMs ?? result?.delayMs ?? result?.ms ?? result?.delay ?? result
-    const ms = typeof raw === 'number' ? raw :
-      Number(/(?:^|[^\d.-])(\d+(?:\.\d+)?)\s*ms\b/i.exec(String(raw))?.[1])
-    if (Number.isFinite(ms) && ms > 0) value = Math.max(1, Math.round(ms)) + ' ms'
-    else if (/timeout|timed out|超时/i.test(String(raw))) value = '超时'
-  } catch (e) {
-    if (e instanceof Error && /timeout|abort/i.test(e.name)) value = '超时'
-  }
+  const value = (await testNodes([node]))[node] ?? '测速失败'
   vault.set(lastTest, JSON.stringify({node,value,when:Date.now()}))
 }
 
+// 节点流量排行（近似口径）：list_requests 近期请求按 policyName 归因计数，
+// 字节字段有则累加；另附 dump_runtime_data traffic 的 connector 总量作对账参考。
+// Surge 无节点级精确字节接口，此排行不等于节点真实流量。
+export async function trafficRanking(): Promise<{rows:{node:string,count:number,bytes:number}[],
+  totalIn:number,totalOut:number,note:string}> {
+  const [req, traffic] = await Promise.all([
+    read('list_requests',{scope:'recent',limit:500}).catch(()=>null),
+    read('dump_runtime_data',{type:'traffic'}).catch(()=>null)])
+  const map = new Map<string,{node:string,count:number,bytes:number}>()
+  for (const q of req?.requests ?? []) {
+    const node = typeof q?.policyName === 'string' && q.policyName ? q.policyName : '未知'
+    const bytes = ['downloadBytes','bytesIn','inBytes','receivedBytes','uploadBytes','bytesOut','outBytes','sentBytes']
+      .reduce((s,k)=>s+(typeof q?.[k]==='number'&&Number.isFinite(q[k])?q[k]:0),0)
+    const row = map.get(node) ?? {node,count:0,bytes:0}
+    row.count++; row.bytes += bytes; map.set(node,row)
+  }
+  let totalIn = 0, totalOut = 0
+  const conn = traffic?.connector
+  if (conn && typeof conn === 'object')
+    for (const v of Object.values<any>(conn)) { totalIn += v?.in ?? 0; totalOut += v?.out ?? 0 }
+  const rows = [...map.values()].sort((a,b)=>b.bytes-a.bytes || b.count-a.count).slice(0,8)
+  return {rows,totalIn,totalOut,
+    note:'近似口径：近期请求按节点归因'+(rows.some(r=>r.bytes>0)?'（含请求字节字段）':'（无字节字段，按请求数排）')+'，非节点精确对账'}
+}
 
+// 刷新诊断：记录最近一次组件渲染时间/尺寸/结果，应用内概览页查看。
+const diagSlot = 'surge.radar.refreshdiag.v2'
+export function recordRefresh(family:string, ok:boolean, detail='') {
+  try { vault.set(diagSlot, JSON.stringify({when:Date.now(),family,ok,detail})) } catch {}
+}
+export function refreshDiag(): {when:number,family:string,ok:boolean,detail:string} | null {
+  try { return JSON.parse(vault.get(diagSlot) || 'null') } catch { return null }
+}

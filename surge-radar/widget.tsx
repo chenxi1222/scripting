@@ -1,7 +1,9 @@
-import { policies, read, region, latency, hasKey, rootGroup, findGroup } from './client'
+import { policies, read, region, latency, hasKey, rootGroup, findGroup, prefs, recordRefresh, trafficRanking, vault, nodeRegion } from './client'
+import { snapshot, sectionStats, diagnose } from './checks'
+import { ExitMap } from './map'
 import { RefreshIntent } from './app_intents'
 import { Radar } from './radar'
-import { VStack, HStack, ZStack, Text, Image, Spacer, Capsule, RoundedRectangle, Link, Button, Path, Script, Widget } from 'scripting'
+import { VStack, HStack, Text, Image, Spacer, Capsule, RoundedRectangle, Link, Button, Path, Script, Widget } from 'scripting'
 import type { Color, DynamicShapeStyle } from 'scripting'
 
 
@@ -46,20 +48,15 @@ function Traffic(p: { icon: string; label: string; value: string; color: Color }
     </VStack>
   )
 }
-function Memory(p: { used?: number; ratio?: number }) {
-  const pct = p.ratio === undefined ? undefined : Math.max(0, Math.min(1, p.ratio))
-  const color = pct === undefined ? BLUE : pct > 0.85 ? RED : pct > 0.65 ? ORANGE : BLUE
+function Memory(p: { used?: number }) {
+  // Surge 无内存总量，只显示已用，不编造百分比。
   return (
-    <VStack alignment="leading" spacing={1} frame={{ maxWidth: 'infinity', alignment: 'leading' }}>
+    <VStack alignment="leading" spacing={2} frame={{ maxWidth: 'infinity', alignment: 'leading' }}>
       <HStack spacing={5}>
-        <Image systemName="memorychip" font={12} foregroundStyle={color} />
-        <Text font={10} foregroundStyle={T2} lineLimit={1}>内存{pct === undefined ? '' : ` ${Math.round(pct * 100)}%`}</Text>
+        <Image systemName="memorychip" font={12} foregroundStyle={BLUE} />
+        <Text font={10} foregroundStyle={T2} lineLimit={1}>内存已用</Text>
       </HStack>
-      <Text font={12} fontWeight="bold" monospacedDigit foregroundStyle={T1} lineLimit={1} minScaleFactor={0.6}>{fmtBytes(p.used)}</Text>
-      <ZStack alignment="leading">
-        <Capsule fill={CARD} frame={{ width: 72, height: 4 }} />
-        {pct === undefined ? null : <Capsule fill={color} frame={{ width: Math.max(4, 72 * pct), height: 4 }} />}
-      </ZStack>
+      <Text font={15} fontWeight="bold" monospacedDigit foregroundStyle={T1} lineLimit={1} minScaleFactor={0.6}>{fmtBytes(p.used)}</Text>
     </VStack>
   )
 }
@@ -68,6 +65,10 @@ function Memory(p: { used?: number; ratio?: number }) {
 async function main() {
   const small = Widget.family === 'systemSmall'
   const setupURL = Script.createRunURLScheme((Script as any).name || (Script as any).metadata?.name || 'Surge Radar')
+  // 组件参数布局：参数填「地图/经典/紧凑/排行」覆盖设置页默认布局。
+  const param = String((Widget as any).parameter || '')
+  const layout = /经典|classic/i.test(param) ? 'classic' : /紧凑|compact/i.test(param) ? 'compact'
+    : /排行|rank/i.test(param) ? 'rank' : /地图|map/i.test(param) ? 'map' : prefs().layout
   let mode = '连接失败', ok = false
   let stats: any, mm: any, rows: any[] | null = null
   let flow = '', profile = ''
@@ -97,6 +98,23 @@ async function main() {
   } catch(e) {
     if (e instanceof Error && ['先运行设置','检查授权','检查权限','检查端口','握手失败'].includes(e.message)) mode = e.message
   }
+  recordRefresh(String(Widget.family), ok, ok ? '' : mode)
+  // 四尺寸协同补测：快照缺失/过期时错峰补一个分区（AI 优先），全局锁 15 分钟，
+  // 每轮只补 6 项、耗流量克制；设置页可关。尺寸错峰：大号立即、中号+锁、小号只在无快照时。
+  if (ok && prefs().autoFill && rows) {
+    try {
+      const snap = snapshot(profile, flow, rows)
+      const ai = sectionStats(snap, 6), media = sectionStats(snap, 0)
+      const need = !snap || ai.missing ? 6 : media.missing ? 0 : -1
+      const lock = Number(vault.get('surge.radar.autofill.lock') || 0)
+      const stagger = String(Widget.family).includes('Large') ? 0
+        : String(Widget.family).includes('Medium') ? 5*60000 : 10*60000
+      if (need >= 0 && Date.now()-lock > 15*60000+stagger) {
+        vault.set('surge.radar.autofill.lock', String(Date.now()))
+        await diagnose(()=>{}, need).catch(()=>null)
+      }
+    } catch {}
+  }
   if (mode === '先运行设置' || mode === '检查授权') {
     Widget.present(<VStack spacing={9} padding={12} widgetURL={setupURL} frame={{maxWidth:'infinity',maxHeight:'infinity'}}>
       <Image systemName="key.fill" font={20} foregroundStyle={ORANGE}/>
@@ -111,7 +129,6 @@ async function main() {
   const active = pick(stats,'active')
   const delay = latency(rows)
   const memUsed = pick(mm,'memory-bytes')
-  const memRatio = undefined
   const time = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
   const header = (
     <HStack spacing={6}>
@@ -140,7 +157,7 @@ async function main() {
     <HStack spacing={14} padding={{ horizontal: 4 }}>
       <Traffic icon="arrow.down.circle.fill" label="累计下载" value={fmtBytes(down)} color={GREEN} />
       <Traffic icon="arrow.up.circle.fill" label="累计上传" value={fmtBytes(up)} color={ORANGE} />
-      <Memory used={memUsed} ratio={memRatio} />
+      <Memory used={memUsed} />
     </HStack>
   )
   const cards = (
@@ -167,8 +184,35 @@ async function main() {
   const yt = service('YouTube','play.fill',RED,'544007664.jpg')
   const iconRow = <HStack spacing={9}>{ai}{yt}{service('Japan','globe.asia.australia.fill','#8059DB')}{service('Singapore','globe.asia.australia.fill',GREEN)}</HStack>
   const large = String(Widget.family).includes('Large')
+  if (!small && !large && layout==='rank' && ok) {
+    const rank = await trafficRanking().catch(()=>null)
+    Widget.present(<VStack spacing={4} padding={{vertical:8,horizontal:14}}
+      frame={{maxWidth:'infinity',maxHeight:'infinity',alignment:'leading'}}>
+      <HStack spacing={5}><Text font={13} fontWeight="bold" foregroundStyle={T1}>节点流量排行</Text>
+        <Text font={9} foregroundStyle={T2}>近似口径</Text><Spacer minLength={0}/>
+        <Text font={10} foregroundStyle={T2}>{time}</Text></HStack>
+      {(rank?.rows ?? []).slice(0,4).map((r,i)=><HStack key={r.node} spacing={6}>
+        <Text font={11} foregroundStyle={BLUE}>{i+1}</Text>
+        <Text font={11} foregroundStyle={T1} lineLimit={1} minScaleFactor={0.6}>{nodeRegion(r.node)}</Text>
+        <Spacer minLength={0}/>
+        <Text font={11} monospacedDigit foregroundStyle={T2}>{r.bytes>0?fmtBytes(r.bytes):r.count+' 请求'}</Text>
+      </HStack>)}
+      {!rank?.rows.length ? <Text font={11} foregroundStyle={T2}>暂无近期请求归因</Text> : null}
+    </VStack>, {policy:'after',date:new Date(Date.now()+900000)})
+    return
+  }
+  if (!small && !large && layout==='map' && ok) {
+    const snap = rows ? snapshot(profile,flow,rows) : null
+    Widget.present(<VStack spacing={5} padding={{vertical:6,horizontal:14}}
+      frame={{maxWidth:'infinity',maxHeight:'infinity'}}>
+      {header}
+      <ExitMap ip={snap?.ip} height={72}/>
+      {cards}
+    </VStack>, {policy:'after',date:new Date(Date.now()+900000)})
+    return
+  }
   if (large) {
-    Widget.present(<Radar {...{mode,flow,profile,rows,delay,setupURL,time,active,memRatio}}
+    Widget.present(<Radar {...{mode,flow,profile,rows,delay,setupURL,time,active,layout}}
       download={fmtBytes(down)} upload={fmtBytes(up)} memory={fmtBytes(memUsed)}
       count={pick(stats,'count')}/>, {policy:'after',date:new Date(Date.now()+900000)})
     return
@@ -193,7 +237,7 @@ async function main() {
   ) : (
     <VStack spacing={5} padding={{vertical:6,horizontal:14}}
       frame={{maxWidth:'infinity',maxHeight:'infinity'}}>
-      {header}{trafficRow}{cards}{iconRow}
+      {header}{trafficRow}{cards}{layout==='compact'?null:iconRow}
     </VStack>
   )
   Widget.present(view, { policy: 'after', date: new Date(Date.now() + 15 * 60_000) })
