@@ -1,5 +1,5 @@
-import { policies, read, region, latency, hasKey, rootGroup, findGroup, prefs, recordRefresh, trafficRanking, vault, nodeRegion } from './client'
-import { snapshot, sectionStats, diagnose } from './checks'
+import { policies, read, region, latency, hasKey, rootGroup, prefs, recordRefresh, trafficRanking, recordTrafficSample, vault, nodeRegion } from './client'
+import { snapshot, sectionStats, diagnose, speedHistory } from './checks'
 import { ExitMap } from './map'
 import { RefreshIntent } from './app_intents'
 import { Radar } from './radar'
@@ -99,6 +99,7 @@ async function main() {
     if (e instanceof Error && ['先运行设置','检查授权','检查权限','检查端口','握手失败'].includes(e.message)) mode = e.message
   }
   recordRefresh(String(Widget.family), ok, ok ? '' : mode)
+  if (ok && stats) recordTrafficSample(stats.downloadBytes ?? 0, stats.uploadBytes ?? 0)
   // 四尺寸协同补测：快照缺失/过期时错峰补一个分区（AI 优先），全局锁 15 分钟，
   // 每轮只补 6 项、耗流量克制；设置页可关。尺寸错峰：大号立即、中号+锁、小号只在无快照时。
   if (ok && prefs().autoFill && rows) {
@@ -123,7 +124,6 @@ async function main() {
     </VStack>, {policy:'after',date:new Date(Date.now()+900000)})
     return
   }
-  const selected = (group: string) => rows ? (findGroup(rows,group) ? region(rows,findGroup(rows,group)!) : '未找到') : '—'
   const exit = flow === 'direct' ? '直连' : flow === 'rule' && rows ? region(rows,rootGroup(rows)) : ok ? mode : '—'
   const down = pick(stats,'downloadBytes'), up = pick(stats,'uploadBytes')
   const active = pick(stats,'active')
@@ -153,13 +153,6 @@ async function main() {
       </Link>
     </HStack>
   )
-  const trafficRow = (
-    <HStack spacing={14} padding={{ horizontal: 4 }}>
-      <Traffic icon="arrow.down.circle.fill" label="累计下载" value={fmtBytes(down)} color={GREEN} />
-      <Traffic icon="arrow.up.circle.fill" label="累计上传" value={fmtBytes(up)} color={ORANGE} />
-      <Memory used={memUsed} />
-    </HStack>
-  )
   const cards = (
     <HStack spacing={9}>
       <Cell icon="globe" label="出口" value={exit} fontSize={11} color={GREEN} />
@@ -168,21 +161,6 @@ async function main() {
       <Cell icon="bolt.fill" label="节点延迟" value={delay} fontSize={11} color={GREEN} />
     </HStack>
   )
-  const service = (group: string, symbol: string, color: Color, file?: string) => (
-    <VStack alignment="leading" spacing={3} padding={{horizontal:8,vertical:5}}
-      frame={{maxWidth:'infinity', alignment:'leading'}}
-      background={<RoundedRectangle cornerRadius={13} style="continuous" fill={CARD}/>}>
-      <HStack spacing={3}>
-        {file ? <Image filePath={Path.join((Script as any).directoryPath ?? (Script as any).directory,'assets',file)} resizable frame={{width:15,height:15}}/> :
-          <Image systemName={symbol} font={12} foregroundStyle={color} frame={{width:15,height:15}}/>}
-        <Text font={9} foregroundStyle={T2} lineLimit={1} minScaleFactor={0.65}>{group}</Text>
-      </HStack>
-      <Text font={11} fontWeight="semibold" foregroundStyle={T1} lineLimit={1} minScaleFactor={0.7}>{selected(group)}</Text>
-    </VStack>
-  )
-  const ai = service('OpenAI','sparkles',BLUE,'6448311069.jpg')
-  const yt = service('YouTube','play.fill',RED,'544007664.jpg')
-  const iconRow = <HStack spacing={9}>{ai}{yt}{service('Japan','globe.asia.australia.fill','#8059DB')}{service('Singapore','globe.asia.australia.fill',GREEN)}</HStack>
   const large = String(Widget.family).includes('Large')
   if (!small && !large && layout==='rank' && ok) {
     const rank = await trafficRanking().catch(()=>null)
@@ -212,32 +190,103 @@ async function main() {
     return
   }
   if (large) {
-    Widget.present(<Radar {...{mode,flow,profile,rows,delay,setupURL,time,active,layout}}
+    const rank = await trafficRanking().catch(()=>null)
+    Widget.present(<Radar {...{mode,flow,profile,rows,delay,setupURL,time,active,layout,rank}}
+      family={String(Widget.family)}
       download={fmtBytes(down)} upload={fmtBytes(up)} memory={fmtBytes(memUsed)}
       count={pick(stats,'count')}/>, {policy:'after',date:new Date(Date.now()+900000)})
     return
   }
-  const view = small ? (
-    <VStack spacing={7} padding={10} frame={{maxWidth:'infinity', maxHeight:'infinity'}}>
+  // 中/小号版面结构对齐上游紧凑版：标题行 + 指标行 + 四卡 + 服务卡。
+  const snap2 = rows ? snapshot(profile,flow,rows) : null
+  const speed = speedHistory()[0]
+  const svcCard = (name:string,file:string,value:string) => (
+    <VStack alignment="leading" spacing={4} padding={{horizontal:10,vertical:8}}
+      frame={{maxWidth:'infinity',alignment:'leading'}}
+      background={<RoundedRectangle cornerRadius={14} style="continuous" fill={CARD}/>}>
       <HStack spacing={5}>
-        <Image systemName="circle.fill" font={7} foregroundStyle={ok ? GREEN : ORANGE}/>
-        <Text font={14} fontWeight="bold" foregroundStyle={T1}>Surge</Text>
-        <Spacer minLength={0}/>
-        <Text font={10} foregroundStyle={T2} lineLimit={1} minScaleFactor={0.65}>{mode}</Text>
+        <Image filePath={Path.join((Script as any).directoryPath ?? (Script as any).directory,'assets',file)}
+          resizable frame={{width:17,height:17}} clipShape={{type:'rect',cornerRadius:4}}/>
+        <Text font={11} fontWeight="semibold" foregroundStyle={T1} lineLimit={1}>{name}</Text>
+      </HStack>
+      <Text font={14} fontWeight="bold" foregroundStyle={T1} lineLimit={1} minScaleFactor={0.6}>{value}</Text>
+    </VStack>)
+  const svcValue = (i:number) => {
+    const st = snap2?.results?.[i], area = snap2?.regions?.[i]
+    if (area && area !== '—') return area
+    return st === '可达' ? '可达' : st ?? '未测'
+  }
+  const bigCard = (label:string,value:string,color:Color) => (
+    <VStack alignment="leading" spacing={4} padding={{horizontal:10,vertical:8}}
+      frame={{maxWidth:'infinity',alignment:'leading'}}
+      background={<RoundedRectangle cornerRadius={14} style="continuous" fill={CARD}/>}>
+      <Text font={10} foregroundStyle={T2} lineLimit={1}>{label}</Text>
+      <Text font={15} fontWeight="bold" monospacedDigit foregroundStyle={color} lineLimit={1} minScaleFactor={0.55}>{value}</Text>
+    </VStack>)
+  const titleRow = (
+    <HStack spacing={6}>
+      <Image systemName="waveform.path.ecg" font={14} foregroundStyle={BLUE}/>
+      <Text font={14} fontWeight="bold" foregroundStyle={T1}>Surge Radar</Text>
+      <Text font={9} foregroundStyle={T2}>v3.0</Text>
+      {small ? <><Spacer minLength={0}/>
         <Button intent={RefreshIntent(undefined)} buttonStyle="plain">
-          <Image systemName="arrow.clockwise" font={11} foregroundStyle={BLUE} frame={{width:20,height:20}} background={<Capsule fill={CARD}/>}/>
-        </Button>
+          <Image systemName="arrow.clockwise" font={12} foregroundStyle={BLUE}
+            frame={{width:24,height:24}} background={<Capsule fill={CARD}/>}/>
+        </Button></> : <>
+        <HStack spacing={3} padding={{horizontal:7,vertical:3}} background={<Capsule fill={CARD}/>}>
+          <Text font={10} fontWeight="semibold" foregroundStyle={BLUE}>统计</Text>
+          <Text font={10} monospacedDigit foregroundStyle={BLUE}>{time}</Text>
+        </HStack>
+        <Spacer minLength={0}/>
+        <Image systemName="clock" font={10} foregroundStyle={T2}/>
+        <Text font={11} monospacedDigit foregroundStyle={T2}>--:--:--</Text>
+        <Link url="surge://"><Text font={11} fontWeight="semibold" foregroundStyle={BLUE}>{mode} ›</Text></Link>
+        <Link url={setupURL}><Image systemName="gearshape" font={13} foregroundStyle={T2}/></Link>
+      </>}
+    </HStack>)
+  const view = small ? (
+    <VStack spacing={7} padding={11} frame={{maxWidth:'infinity',maxHeight:'infinity'}}>
+      {titleRow}
+      <HStack spacing={8}>
+        <Text font={11} fontWeight="semibold" foregroundStyle={BLUE}>{mode}</Text>
+        <Image systemName="clock" font={10} foregroundStyle={T2}/>
+        <Text font={11} monospacedDigit foregroundStyle={T2}>--:--:--</Text>
+        <Spacer minLength={0}/>
+        <Text font={11} monospacedDigit foregroundStyle={BLUE}>· {time}</Text>
       </HStack>
-      <HStack spacing={6}>
-        <Cell icon="globe" label="出口" value={exit} fontSize={11} color={GREEN}/>
-        <Cell icon="bolt.fill" label="节点延迟" value={delay} fontSize={11} color={GREEN}/>
+      <HStack spacing={7}>
+        {bigCard('测速组',exit,T1)}
+        {bigCard('测延迟 ›',delay==='点刷新'?'-- ms':delay,GREEN)}
       </HStack>
-      <HStack spacing={6}>{ai}{yt}</HStack>
+      <HStack spacing={7}>
+        {svcCard('ChatGPT','6448311069.jpg',svcValue(6))}
+        {svcCard('YouTube','544007664.jpg',svcValue(4))}
+      </HStack>
     </VStack>
   ) : (
-    <VStack spacing={5} padding={{vertical:6,horizontal:14}}
+    <VStack spacing={7} padding={{vertical:9,horizontal:13}}
       frame={{maxWidth:'infinity',maxHeight:'infinity'}}>
-      {header}{trafficRow}{cards}{layout==='compact'?null:iconRow}
+      {titleRow}
+      <HStack spacing={10} padding={{horizontal:10,vertical:7}}
+        background={<RoundedRectangle cornerRadius={13} style="continuous" fill={CARD}/>}>
+        <Traffic icon="arrow.down.circle.fill" label="累计下载" value={fmtBytes(down)} color={GREEN}/>
+        <Traffic icon="arrow.up.circle.fill" label="累计上传" value={fmtBytes(up)} color={ORANGE}/>
+        <Traffic icon="network" label="请求总数" value={stats?.count==null?'—':Number(stats.count).toLocaleString('en-US')} color={BLUE}/>
+        <Traffic icon="link" label="活跃请求" value={active==null?'—':Number(active).toLocaleString('en-US')} color={BLUE}/>
+        <Memory used={memUsed}/>
+      </HStack>
+      <HStack spacing={7}>
+        {bigCard('测速组',exit,T1)}
+        {bigCard('测延迟 ›',delay==='点刷新'?'-- ms':delay,GREEN)}
+        {bigCard('深测值 ›',speed?speed.mbps+' Mbps':'-- Mbps',BLUE)}
+        {bigCard('IP 纯净度 ›',snap2?.ip?.score==null?'—':String(snap2.ip.score),GREEN)}
+      </HStack>
+      {layout==='compact' ? null : <HStack spacing={7}>
+        {svcCard('ChatGPT','6448311069.jpg',svcValue(6))}
+        {svcCard('YouTube','544007664.jpg',svcValue(4))}
+        {svcCard('Disney+','1446075923.jpg',svcValue(1))}
+        {svcCard('DeepSeek','6737597349.jpg',svcValue(9))}
+      </HStack>}
     </VStack>
   )
   Widget.present(view, { policy: 'after', date: new Date(Date.now() + 15 * 60_000) })

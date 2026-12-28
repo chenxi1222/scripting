@@ -2,8 +2,8 @@
   "name": "Surge Radar",
   "icon": "waveform.path.ecg",
   "color": "#0A3C6E",
-  "version": "2.0.1",
-  "description": "大号网络诊断雷达（Surge 版，跟随 LoonRadar v8.0.7 功能）。出口地图、分区检测、测速组、下载测速、节点排行。手动检测，隐藏 IP。",
+  "version": "3.0.0",
+  "description": "大号网络诊断雷达（Surge 版，版面结构对齐 LoonRadar v8.0.7）。出口地图、分区检测、测速组、下载测速、节点排行。手动检测，隐藏 IP。",
   "localizedNames": {
     "zh": "Surge Radar"
   },

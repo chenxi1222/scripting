@@ -1,7 +1,7 @@
 import { Navigation, NavigationStack, ScrollView, Script, Widget, VStack, HStack, Text,
   SecureField, Button, Toggle, Picker, Spacer, useState, useEffect, RoundedRectangle } from 'scripting'
 import { hasKey, read, saveToken, policies, prefs, savePrefs, measureGroup,
-  trafficRanking, refreshDiag, nodeRegion, rootGroup } from './client'
+  trafficRanking, refreshDiag, nodeRegion, rootGroup, trafficRange, recordTrafficSample } from './client'
 import { diagnose, refreshIP, sampleDetails, snapshot, sectionStats,
   downloadTest, speedHistory } from './checks'
 import { ExitMap } from './map'
@@ -31,6 +31,8 @@ function App() {
   const [rank,setRank] = useState<any>(null)
   const [speed,setSpeed] = useState<{node:string,value:string,selected:boolean}[]>([])
   const [pref,setPref] = useState(prefs())
+  const [range,setRange] = useState<'tunnel'|'today'|'24h'>('tunnel')
+  const [snapAt,setSnapAt] = useState(0)
   const diag = refreshDiag()
 
   async function load() {
@@ -39,7 +41,9 @@ function App() {
       const [st,groups] = await Promise.all([read('get_status'),policies()])
       setRows(groups)
       setSnap(snapshot(st.profile ?? '', st.mode, groups))
-      setRank(await trafficRanking().catch(()=>null))
+      const rk = await trafficRanking().catch(()=>null)
+      setRank(rk); setSnapAt(Date.now())
+      if (rk) recordTrafficSample(rk.totalIn, rk.totalOut)
     } catch { show('读取 Surge 失败，请检查 MCP 与 Key。') }
   }
   useEffect(()=>{ void load() },[])
@@ -80,7 +84,7 @@ function App() {
 
   return <NavigationStack><ScrollView><VStack alignment="leading" spacing={12} padding={16}>
     <HStack spacing={6}>
-      <Text font={13} foregroundStyle={blue}>Surge Radar · 2.0.1</Text><Spacer minLength={0}/>
+      <Text font={13} foregroundStyle={blue}>Surge Radar · v3.0 · Surge 版</Text><Spacer minLength={0}/>
       <Button title="关闭" action={()=>dismiss()}/>
     </HStack>
     <HStack spacing={8}>
@@ -93,24 +97,52 @@ function App() {
     <Text font={14}>{busy?'处理中…':message}</Text>
 
     {tab==='overview' ? <>
+      <Card title="基础快照">
+        <Text font={30} fontWeight="bold">{snapAt?new Date(snapAt).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}):'--:--'}</Text>
+        {note('共享数据的采集时间。各尺寸桌面可能仍显示上次提交。')}
+        <Button title="刷新基础数据" action={()=>void work(async()=>{await load();return '基础数据已刷新。'})}/>
+        <HStack spacing={16}>
+          <Button title="复查 IP" action={()=>void work(()=>refreshIP(show))}/>
+          <Button title="完整联网检测" action={()=>void work(()=>diagnose(show))}/>
+        </HStack>
+        {note('联网检测会访问 IP 服务及平台公开页面，服务方可见出口 IP，建议使用 Wi-Fi。')}
+      </Card>
       <Card title="出口地图"><ExitMap ip={snap?.ip} height={150}/>
         {note(sampleDetails() || '暂无 IP 样本，去诊断页检测。')}</Card>
+      <Card title="节点流量">
+        <HStack spacing={8}>
+          {([['tunnel','当前隧道'],['today','今日'],['24h','近24h']] as const).map(([id,name])=>
+            <Button key={id} action={()=>setRange(id)} buttonStyle="plain">
+              <Text font={14} fontWeight={range===id?'bold':'regular'}
+                foregroundStyle={range===id?'#FFFFFF':blue} padding={{horizontal:14,vertical:7}}
+                background={<RoundedRectangle cornerRadius={10} fill={range===id?'#0967D2':'rgba(54,136,239,0.12)'}/>}>
+                {range===id?'✓ ':''}{name}</Text>
+            </Button>)}
+        </HStack>
+        {(()=>{ const r=rank?trafficRange(range,rank.totalIn,rank.totalOut):null
+          return r?<>
+            <Text font={26} fontWeight="bold">{fmtBytes(r.inBytes+r.outBytes)}</Text>
+            <Text font={14}>↓ {fmtBytes(r.inBytes)}　↑ {fmtBytes(r.outBytes)}</Text>
+            {note(range==='tunnel'?'当前隧道累计（Surge connector 总量）'
+              :'自 '+(r.since?new Date(r.since).toLocaleString('zh-CN'):'采样起点')+' 起的采样差值')}
+          </>:<Text font={15}>待核 · 采样不足，组件刷新几次后可算</Text> })()}
+        <Button title="刷新排行" action={()=>void work(async()=>{await load();return '排行已刷新。'})}/>
+        {(rank?.rows ?? []).map((r:any,i:number)=><HStack key={r.node} spacing={8}>
+          <Text font={14}>{i+1}. {nodeRegion(r.node)}</Text><Spacer minLength={0}/>
+          <Text font={14}>{r.inBytes||r.outBytes?'↓'+fmtBytes(r.inBytes)+' ↑'+fmtBytes(r.outBytes)
+            :r.bytes>0?fmtBytes(r.bytes):r.count+' 请求'}</Text></HStack>)}
+        {!rank?.rows?.length ? note('暂无近期请求归因。') : null}
+        {note((rank?.note ?? '')+'。统计范围怎么算：当前隧道为累计总量，今日/近24h 为本机采样差值，采样不足显示待核。')}
+      </Card>
       <Card title="服务状态">
         <Text font={14}>{statLine('流媒体',media)}</Text>
         <Text font={14}>{statLine('AI 服务',ai)}</Text>
         <Text font={14}>{snap?.ip ? (snap.ip.score==null?'IP 风险待核（数据源无评分）':'IP 纯净度 '+snap.ip.score+' 分 · '+snap.ip.risk) : 'IP 未检测'}</Text>
       </Card>
-      <Card title="节点流量排行（近似）">
-        {(rank?.rows ?? []).map((r:any,i:number)=><HStack key={r.node} spacing={8}>
-          <Text font={14}>{i+1}. {nodeRegion(r.node)}</Text><Spacer minLength={0}/>
-          <Text font={14}>{r.bytes>0?fmtBytes(r.bytes):r.count+' 请求'}</Text></HStack>)}
-        {!rank?.rows?.length ? note('暂无近期请求归因。') : null}
-        {note((rank?.note ?? '')+' Connector 总量 ↓'+fmtBytes(rank?.totalIn ?? 0)+' ↑'+fmtBytes(rank?.totalOut ?? 0))}
-      </Card>
       <Card title="刷新诊断">
         {note(diag ? '最近组件刷新 '+new Date(diag.when).toLocaleString('zh-CN')+' · '+diag.family+' · '+(diag.ok?'成功':'失败 '+diag.detail)
           : '暂无组件刷新记录，添加小组件后回来看。')}
-        <Button title="刷新概览" action={()=>void work(async()=>{await load();return '概览已刷新。'})}/>
+        {note('降级说明：Surge 无隧道时长、内存总量、请求来源细分与节点精确对账，界面保留位置显示待核/--，不编造。')}
       </Card>
     </> : null}
 
@@ -183,7 +215,7 @@ async function main() {
   try {
     await Navigation.present({element:<App/>,modalPresentationStyle:'fullScreen'})
   } catch {
-    await Dialog.alert({title:'Surge Radar 2.0.1',message:'页面启动失败。请在 Scripting 内运行此脚本，并检查应用版本。'})
+    await Dialog.alert({title:'Surge Radar 3.0.0',message:'页面启动失败。请在 Scripting 内运行此脚本，并检查应用版本。'})
   }
   Script.exit()
 }

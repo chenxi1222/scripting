@@ -1,172 +1,250 @@
-import { HStack,VStack,ZStack,Text,Spacer,Image,Button,Link,Capsule,RoundedRectangle,Path,Script } from 'scripting'
+import { HStack,VStack,Text,Spacer,Image,Button,Link,Capsule,RoundedRectangle,Path,Script } from 'scripting'
 import type { Color, DynamicShapeStyle } from 'scripting'
-import { RefreshIntent, IPRefreshIntent, MediaRetestIntent, AIRetestIntent } from './app_intents'
-import { region, testTime, rootGroup } from './client'
+import { RefreshIntent, IPRefreshIntent, MediaRetestIntent, AIRetestIntent, DownloadIntent } from './app_intents'
+import { region, rootGroup, nodeRegion } from './client'
 import { snapshot,sites,sectionStats,speedHistory } from './checks'
 import { ExitMap } from './map'
 
-const blue:DynamicShapeStyle={light:'#216EC6',dark:'#78B8FF'},purple:DynamicShapeStyle={light:'#7153C4',dark:'#B6A5FF'},green:DynamicShapeStyle={light:'#087A52',dark:'#60DFAB'}
+// 版面结构对齐上游 LoonRadar v8（地图卡/指标行/服务分区/节点流量），代码自写，
+// 数据层为 Surge 本机 MCP。Surge 缺失项保留位置显示待核/--，不编造：
+// 隧道时长、内存百分比、请求来源细分、节点精确对账。
+const blue:DynamicShapeStyle={light:'#1B6AC9',dark:'#78B8FF'}
+const purple:DynamicShapeStyle={light:'#7153C4',dark:'#B6A5FF'}
+const green:DynamicShapeStyle={light:'#087A52',dark:'#60DFAB'}
 const amber:DynamicShapeStyle={light:'#99520B',dark:'#FFC579'}
-const ink:DynamicShapeStyle={light:'#152841',dark:'#F0F5FF'}, muted:DynamicShapeStyle={light:'#60718B',dark:'#B6C5E0'}
+const ink:DynamicShapeStyle={light:'#152841',dark:'#F0F5FF'}
+const muted:DynamicShapeStyle={light:'#60718B',dark:'#B6C5E0'}
 const flex={maxWidth:'infinity' as const,alignment:'leading' as const}
 const column={minWidth:0,maxWidth:'infinity' as const,alignment:'center' as const}
-function divider(height:number) {
+const cardBg:DynamicShapeStyle={light:'rgba(255,255,255,0.85)',dark:'rgba(255,255,255,0.07)'}
+const panelBg:DynamicShapeStyle={light:'rgba(145,177,228,0.14)',dark:'rgba(140,164,218,0.16)'}
+const rankColors:Color[]=['#0E9F6E','#4F46C8','#8B5CF6','#0E9594','#E05260','#B7791F','#7A8699']
+
+function divider(height:number){
   return <Capsule frame={{width:0.5,height}} fill={{light:'#D0DAE9',dark:'#49505E'}}/>
 }
-function cityLabel(city:string) {
-  return city.replace(/^HK Hong Kong$/i,'HK 香港').replace(/^SG Singapore$/i,'SG 新加坡')
-    .replace(/^JP Tokyo$/i,'JP 东京').replace(/^TW Taipei$/i,'TW 台北')
+function fmtBytes(n?:number){
+  if(n===undefined||!Number.isFinite(n)||n<0) return '—'
+  if(n===0) return '0 B'
+  const u=['B','KB','MB','GB','TB'],i=Math.max(0,Math.min(4,Math.floor(Math.log(n)/Math.log(1024))))
+  return (i?(n/1024**i).toFixed(i>=3?2:1):Math.round(n))+' '+u[i]
 }
-function shortISP(ip:any) {
-  const full=ip?.isp
-  if(!full || full==='未知') return '—'
-  if(full.length<=11) return full
-  if(ip.asn) return ip.asn
-  const words=full.replace(/\b(Limited|Ltd|Inc|LLC|Corporation|Company|Co)\b[.,]?/gi,'').trim().split(/\s+/)
-  return words.length>1 ? words.map((w:string)=>w[0]).join('').slice(0,8).toUpperCase() : full
+function flagOf(city?:string,code?:string){
+  const m=/^([A-Z]{2})\b/.exec(city??'')
+  const cc=(code??m?.[1]??'').toUpperCase()
+  if(!/^[A-Z]{2}$/.test(cc)) return '🌐'
+  return String.fromCodePoint(...[...cc].map(c=>127397+c.charCodeAt(0)))
 }
-const rowGap=7
-const tileGap=5
-const diagnostic={...flex,height:52}
-function panel() {
-  return <RoundedRectangle cornerRadius={13} style="continuous" fill={{light:'rgba(145,177,228,0.14)',dark:'rgba(140,164,218,0.16)'}}/>
+function cityName(city?:string){
+  if(!city) return '待检测'
+  return city.replace(/^HK Hong Kong$/i,'香港').replace(/^SG Singapore$/i,'新加坡')
+    .replace(/^JP Tokyo$/i,'东京').replace(/^TW Taipei$/i,'台北')
+    .replace(/^[A-Z]{2}\s+/,'')
 }
-function title(symbol:string,name:string,color:DynamicShapeStyle,extra:string) {
-  return <HStack spacing={4}>
-    <Image systemName={symbol} foregroundStyle={color} font={10}/>
-    <Text font={11} fontWeight="bold" foregroundStyle={ink} lineLimit={1} minScaleFactor={0.72}>{name}</Text>
-    <Spacer minLength={0}/>
-    <Text font={10} fontWeight="semibold" foregroundStyle={color} lineLimit={1} minScaleFactor={0.65}>{extra}</Text>
-  </HStack>
+function clock(when?:number){
+  if(!when) return '--:--'
+  return new Date(when).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})
 }
-function metric(icon:string,name:string,color:DynamicShapeStyle,value:string) {
-  return <VStack alignment="center" spacing={3} frame={column}>
-    <HStack spacing={3} frame={{height:12}}>
-      <Image systemName={icon} font={10} foregroundStyle={color} frame={{width:11,height:11}}/>
-      <Text font={9} foregroundStyle={muted} lineLimit={1} minScaleFactor={0.75}>{name}</Text>
-    </HStack>
-    <Text font={11} fontWeight="bold" monospacedDigit foregroundStyle={ink} lineLimit={1} minScaleFactor={0.7} frame={{height:14}}>{value}</Text>
-  </VStack>
-}
-function gauge(score:number|null|undefined) {
-  const tint:Color|DynamicShapeStyle=score==null?muted:score<45?'#EC6266':score<75?amber:green
-  return <ZStack frame={{width:59,height:38}}>
-    {Array.from({length:21},(_,i)=>{
-      const theta=Math.PI*i/20
-      return <Capsule frame={{width:4,height:4}} fill={score!=null && i<Math.round(score*21/100)?tint:{light:'#CED8E6',dark:'#566078'}}
-        offset={{x:-26*Math.cos(theta),y:10-26*Math.sin(theta)}}/>
-    })}
-    <VStack spacing={0} offset={{x:0,y:6}}>
-      <Text font={14} fontWeight="bold" monospacedDigit foregroundStyle={tint}>{String(score??'—')}</Text>
-      <Text font={7} foregroundStyle={muted}>IP 纯净度</Text>
-    </VStack>
-  </ZStack>
-}
-function property(name:string,value:string,tint:Color|DynamicShapeStyle=ink) {
-  return <VStack alignment="center" spacing={3} frame={column}>
-    <Text font={8} foregroundStyle={muted} lineLimit={1}>{name}</Text>
-    <Text font={10} fontWeight="semibold" foregroundStyle={tint} lineLimit={1} minScaleFactor={0.7}>{value}</Text>
-  </VStack>
-}
-export function Radar(p:any) {
-  const last = snapshot(p.profile,p.flow,p.rows)
+
+export function Radar(p:any){
+  const last=snapshot(p.profile,p.flow,p.rows)
   const ip=last?.ip
-  const checks:string[] = last?.results ?? []
-  const stamp = ip ? new Date(last.ipWhen??last.when).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}) : '待检测'
-  const tile = (i:number) => {
-    const [name,,appID]=sites[i], state=checks[i] ?? '未测'
-    const area=last?.regions?.[i]
-    const detail=(area && area!=='—' ? area+' ' : '')+(state==='可达'?'OK':state)
-    return <HStack spacing={5} padding={{vertical:5,horizontal:5}} frame={flex}
-      background={<RoundedRectangle cornerRadius={9} fill={{light:'rgba(255,255,255,0.82)',dark:'rgba(255,255,255,0.065)'}}/>}>
-      <Image filePath={Path.join((Script as any).directoryPath ?? (Script as any).directory,'assets',appID+'.jpg')}
-        resizable frame={{width:18,height:18}} clipShape={{type:'rect',cornerRadius:4}}/>
-      <VStack alignment="leading" spacing={2} frame={flex}>
-        <Text font={9} fontWeight="semibold" foregroundStyle={ink} lineLimit={1} minScaleFactor={0.75}>{name}</Text>
-        <Text font={8.5} foregroundStyle={state==='可达'?green:state==='未测'?muted:amber} lineLimit={1} minScaleFactor={0.65}>{detail}</Text>
+  const checks:string[]=last?.results??[]
+  const xl=String(p.family??'').includes('ExtraLarge')
+  const delay=p.delay==='点刷新'?'-- ms':p.delay
+  const speed=speedHistory()[0]
+  const ipWhen=last?.ipWhen??last?.when
+
+  const header=<HStack spacing={6}>
+    <Image systemName="waveform.path.ecg" font={15} foregroundStyle={blue}/>
+    <Text font={15} fontWeight="bold" foregroundStyle={ink} lineLimit={1}>Surge Radar</Text>
+    <Text font={10} foregroundStyle={muted}>v3.0</Text>
+    <Button intent={RefreshIntent(undefined)} buttonStyle="plain">
+      <HStack spacing={3} padding={{horizontal:7,vertical:3}} background={<Capsule fill={panelBg}/>}>
+        <Text font={10} fontWeight="semibold" foregroundStyle={blue}>统计</Text>
+        <Image systemName="arrow.clockwise" font={9} foregroundStyle={blue}/>
+        <Text font={10} monospacedDigit foregroundStyle={blue}>{p.time}</Text>
+      </HStack>
+    </Button>
+    <Spacer minLength={0}/>
+    <HStack spacing={3}>
+      <Image systemName="clock" font={10} foregroundStyle={muted}/>
+      <Text font={11} monospacedDigit foregroundStyle={muted} lineLimit={1}>--:--:--</Text>
+    </HStack>
+    <Link url="surge://"><Text font={11} fontWeight="semibold" foregroundStyle={blue} lineLimit={1}>{p.mode} ›</Text></Link>
+    <Link url={p.setupURL}><Image systemName="gearshape" font={13} foregroundStyle={muted}/></Link>
+  </HStack>
+
+  const mapCard=<HStack spacing={0} padding={0} frame={flex}
+    background={<RoundedRectangle cornerRadius={16} style="continuous" fill={cardBg}/>}>
+    <VStack alignment="leading" spacing={5} padding={11} frame={flex}>
+      <HStack spacing={6}>
+        <Text font={17}>{flagOf(ip?.city,ip?.code)}</Text>
+        <Text font={19} fontWeight="bold" foregroundStyle={ink} lineLimit={1} minScaleFactor={0.6}>
+          {cityName(ip?.city??last?.ipError)}</Text>
+        <Spacer minLength={0}/>
+        <Button intent={IPRefreshIntent(undefined)} buttonStyle="plain">
+          <HStack spacing={3} padding={{horizontal:7,vertical:3}} background={<Capsule fill={panelBg}/>}>
+            <Image systemName="arrow.clockwise" font={9} foregroundStyle={blue}/>
+            <Text font={10} monospacedDigit foregroundStyle={blue}>IP {clock(ipWhen)}</Text>
+          </HStack>
+        </Button>
+      </HStack>
+      <HStack spacing={8}>
+        <Text font={10} fontWeight="semibold" foregroundStyle={ip?.risk==='高风险'?amber:green}
+          padding={{horizontal:7,vertical:3}}
+          background={<Capsule fill={{light:'rgba(8,122,82,0.12)',dark:'rgba(96,223,171,0.15)'}}/>}>
+          {ip?(ip.score==null?'风险待核':ip.risk??'待核'):'待检测'}</Text>
+        <Spacer minLength={0}/>
+        <Text font={11} foregroundStyle={muted}>纯净度</Text>
+        <Text font={17} fontWeight="bold" monospacedDigit foregroundStyle={ip?.score==null?muted:green}>
+          {ip?.score==null?'—':String(ip.score)}</Text>
+      </HStack>
+      <Capsule frame={{maxWidth:'infinity',height:0.5}} fill={{light:'#D0DAE9',dark:'#49505E'}}/>
+      <HStack spacing={8}>
+        <VStack alignment="leading" spacing={1} frame={flex}>
+          <Button intent={RefreshIntent(undefined)} buttonStyle="plain">
+            <HStack spacing={3}>
+              <Image systemName="bolt.fill" font={12} foregroundStyle={green}/>
+              <Text font={15} fontWeight="bold" monospacedDigit foregroundStyle={ink}>{delay}</Text>
+            </HStack>
+          </Button>
+          <Text font={9} foregroundStyle={muted}>{p.rows?region(p.rows,rootGroup(p.rows)):'—'}</Text>
+        </VStack>
+        {divider(26)}
+        <VStack alignment="leading" spacing={1} frame={flex}>
+          <Button intent={DownloadIntent(undefined)} buttonStyle="plain">
+            <HStack spacing={3}>
+              <Image systemName="arrow.down.circle.fill" font={12} foregroundStyle={blue}/>
+              <Text font={15} fontWeight="bold" monospacedDigit foregroundStyle={ink}>
+                {speed?speed.mbps+' Mbps':'-- Mbps'}</Text>
+            </HStack>
+          </Button>
+          <Text font={9} foregroundStyle={muted}>{speed?clock(speed.when)+' · 轻测':'点按轻测'}</Text>
+        </VStack>
+      </HStack>
+    </VStack>
+    <VStack frame={{width:xl?190:150}}><ExitMap ip={ip} height={xl?118:104}/></VStack>
+  </HStack>
+
+  const metric=(name:string,value:string,sub?:string)=><VStack alignment="center" spacing={2} frame={column}>
+    <Text font={9.5} foregroundStyle={muted} lineLimit={1} minScaleFactor={0.7}>{name}</Text>
+    <Text font={13} fontWeight="bold" monospacedDigit foregroundStyle={ink} lineLimit={1} minScaleFactor={0.6}>{value}</Text>
+    {sub?<Text font={8} foregroundStyle={muted} lineLimit={1}>{sub}</Text>:null}
+  </VStack>
+  const metrics=<HStack spacing={3} padding={{horizontal:6,vertical:8}}
+    background={<RoundedRectangle cornerRadius={14} style="continuous" fill={cardBg}/>}>
+    {metric('累计下载',p.download)}
+    {divider(24)}
+    {metric('累计上传',p.upload)}
+    {divider(24)}
+    {metric('请求总数',p.count==null?'—':Number(p.count).toLocaleString('en-US'))}
+    {divider(24)}
+    {metric('活跃请求',p.active==null?'—':Number(p.active).toLocaleString('en-US'))}
+    {divider(24)}
+    {metric('内存 --%',p.memory,'总量待核')}
+  </HStack>
+
+  const tile=(i:number)=>{
+    const [name,,appID]=sites[i],state=checks[i]??'未测',area=last?.regions?.[i]
+    const detail=(area&&area!=='—'?area+' · ':'')+(state==='可达'?'可达':state)
+    return <HStack spacing={5} padding={{vertical:4,horizontal:2}} frame={flex}>
+      <Image filePath={Path.join((Script as any).directoryPath??(Script as any).directory,'assets',appID+'.jpg')}
+        resizable frame={{width:20,height:20}} clipShape={{type:'rect',cornerRadius:5}}/>
+      <VStack alignment="leading" spacing={1} frame={flex}>
+        <Text font={10} fontWeight="semibold" foregroundStyle={ink} lineLimit={1} minScaleFactor={0.7}>{name}</Text>
+        <Text font={8.5} foregroundStyle={state==='可达'?green:state==='未测'?muted:amber}
+          lineLimit={1} minScaleFactor={0.6}>{detail}</Text>
       </VStack>
     </HStack>
   }
-  const section=(i:number) => { const st=sectionStats(last,i)
-    const extra=st.tested?st.ok+'/'+st.tested+(st.pending?' 待核'+st.pending:'')+(st.missing?' 待补'+st.missing:''):'未测'
-    return <VStack spacing={tileGap} padding={8} frame={flex} background={panel()}>
-    <Button intent={i?AIRetestIntent(undefined):MediaRetestIntent(undefined)} buttonStyle="plain">{title(i?'sparkles':'play.rectangle.fill',i?'AI 服务 ↻':'流媒体 ↻',i?purple:blue,extra)}</Button>
-    <HStack spacing={0} frame={{height:3}}>
-      <Capsule frame={{width:Math.max(0,(st.ok/6)*120),height:3}} fill={i?purple:blue}/>
+  const section=(start:number,wide=false)=>{
+    const st=sectionStats(last,start),ai=start>0
+    const head=<HStack spacing={5}>
+      <Image systemName={ai?'sparkles':'play.rectangle.fill'} font={11} foregroundStyle={ai?purple:blue}/>
+      <Text font={12} fontWeight="bold" foregroundStyle={ink}>{ai?'AI 服务':'流媒体'}</Text>
+      <Text font={9} foregroundStyle={muted}>{st.tested?st.ok+'/'+st.tested:'未测'}</Text>
+      <Spacer minLength={0}/>
+      {st.pending?<Text font={9} foregroundStyle={amber}>待核 {st.pending}</Text>:null}
+      {st.missing?<Text font={9} foregroundStyle={muted}>待补 {st.missing}</Text>:null}
+      <Button intent={ai?AIRetestIntent(undefined):MediaRetestIntent(undefined)} buttonStyle="plain">
+        <HStack spacing={2} padding={{horizontal:6,vertical:2}} background={<Capsule fill={panelBg}/>}>
+          <Image systemName="arrow.clockwise" font={8} foregroundStyle={ai?purple:blue}/>
+          <Text font={9} fontWeight="semibold" foregroundStyle={ai?purple:blue}>检测</Text>
+        </HStack>
+      </Button>
+    </HStack>
+    const bar=<HStack spacing={0} frame={{height:3}}>
+      <Capsule frame={{width:Math.max(0,(st.ok/6)*(wide?220:110)),height:3}} fill={ai?purple:blue}/>
       <Capsule frame={{maxWidth:'infinity',height:3}} fill={{light:'#D0DAE9',dark:'#49505E'}}/>
     </HStack>
-    <HStack spacing={tileGap}>{tile(i)}{tile(i+1)}</HStack>
-    <HStack spacing={tileGap}>{tile(i+2)}{tile(i+3)}</HStack>
-    <HStack spacing={tileGap}>{tile(i+4)}{tile(i+5)}</HStack>
-  </VStack> }
-  const label=(s:string,c:Color|DynamicShapeStyle=ink)=><Text font={10} foregroundStyle={c} lineLimit={1} minScaleFactor={0.65}>{s}</Text>
-  const dns = (d:any)=>d?.ok?'✓':d?.empty?'空':d?'失败':'—'
-  const delay = p.delay === '点刷新' ? '待测速' : p.delay
-  const tested = testTime(p.rows)
-  return <VStack spacing={rowGap} padding={{horizontal:12,vertical:11}} frame={{maxWidth:'infinity',maxHeight:'infinity',alignment:'center'}}>
-    <HStack spacing={6} padding={{horizontal:3}}>
-      <Image systemName="waveform.path.ecg" font={16} foregroundStyle={blue}/>
-      <Text font={14} fontWeight="bold" foregroundStyle={ink} lineLimit={1} minScaleFactor={0.72}>Surge 网络诊断雷达</Text>
-      <Text font={10} monospacedDigit foregroundStyle={purple}>{p.time}</Text>
+    return <VStack spacing={5} padding={9} frame={flex}
+      background={<RoundedRectangle cornerRadius={14} style="continuous" fill={cardBg}/>}>
+      {head}{bar}
+      {wide?<>
+        <HStack spacing={6}>{tile(start)}{tile(start+1)}{tile(start+2)}</HStack>
+        <HStack spacing={6}>{tile(start+3)}{tile(start+4)}{tile(start+5)}</HStack>
+      </>:<>
+        <HStack spacing={4}>{tile(start)}{tile(start+1)}</HStack>
+        <HStack spacing={4}>{tile(start+2)}{tile(start+3)}</HStack>
+        <HStack spacing={4}>{tile(start+4)}{tile(start+5)}</HStack>
+      </>}
+    </VStack>
+  }
+
+  const rank=p.rank as {rows:{node:string,count:number,bytes:number,inBytes?:number,outBytes?:number}[],
+    totalIn:number,totalOut:number}|null
+  const rankRows=(rank?.rows??[]).slice(0,6)
+  const rankTotal=rankRows.reduce((s,r)=>s+(r.bytes>0?r.bytes:r.count),0)
+  const nodeCard=<VStack spacing={5} padding={11} frame={flex}
+    background={<RoundedRectangle cornerRadius={14} style="continuous" fill={cardBg}/>}>
+    <HStack spacing={5}>
+      <Image systemName="chart.bar.fill" font={11} foregroundStyle={blue}/>
+      <Text font={13} fontWeight="bold" foregroundStyle={ink}>节点流量 ›</Text>
+      <Text font={9} foregroundStyle={blue} padding={{horizontal:6,vertical:2}}
+        background={<Capsule fill={panelBg}/>}>当前隧道 · 近似</Text>
       <Spacer minLength={0}/>
-      <Link url={p.setupURL}>{label('设置 ›',blue)}</Link>
-      <Link url="surge://"><Text font={10} foregroundStyle="#FFFFFF" padding={{horizontal:8,vertical:4}} background={<Capsule fill="#1869C9"/>}>{p.mode}</Text></Link>
+      <Text font={15} fontWeight="bold" monospacedDigit foregroundStyle={ink}>
+        {rank?fmtBytes(rank.totalIn+rank.totalOut):'—'}</Text>
+      <Button intent={RefreshIntent(undefined)} buttonStyle="plain">
+        <HStack spacing={2} padding={{horizontal:6,vertical:2}} background={<Capsule fill={panelBg}/>}>
+          <Image systemName="arrow.clockwise" font={8} foregroundStyle={blue}/>
+          <Text font={9} fontWeight="semibold" foregroundStyle={blue}>刷新</Text>
+        </HStack>
+      </Button>
     </HStack>
-    {p.layout==='map' ? null : <HStack spacing={3} padding={{horizontal:6,vertical:8}} background={panel()}>
-      {metric('arrow.down.circle.fill','累计下载',green,p.download)}
-      {divider(23)}
-      {metric('arrow.up.circle.fill','累计上传',amber,p.upload)}
-      {divider(23)}
-      {metric('network','请求总数',blue,String(p.count ?? '—'))}
-      {divider(23)}
-      {metric('link','活跃请求',purple,String(p.active ?? '—'))}
-      {divider(23)}
-      {metric('memorychip','内存已用',blue,p.memory)}
-    </HStack>}
-    {p.layout==='map' ? <VStack padding={6} background={panel()}><ExitMap ip={ip} height={86}/></VStack> : null}
-    <HStack spacing={rowGap}>
-      <HStack spacing={6} padding={8} frame={flex} background={panel()}>
-        <VStack alignment="leading" spacing={4} frame={diagnostic}>
-          <Text font={11} fontWeight="semibold" foregroundStyle={blue} lineLimit={1} minScaleFactor={0.7}>{'出口 · '+(last?.source||'IP')}</Text>
-          <Text font={14} fontWeight="bold" foregroundStyle={ink} lineLimit={1} minScaleFactor={0.65}>{cityLabel(ip?.city ?? last?.ipError ?? (last?'未获取':'待检测'))}</Text>
-          {label(last?.a||last?.aaaa ? (last?.a?.kind??'DNS')+' · A '+dns(last?.a)+'  AAAA '+dns(last?.aaaa) : 'DNS 未检测',muted)}
-        </VStack>
-        {gauge(ip?.score)}
-      </HStack>
-      <VStack padding={8} frame={flex} background={panel()}>
-        <VStack alignment="leading" spacing={4} frame={diagnostic}>
-        {title('point.3.connected.trianglepath.dotted','当前出口',purple,p.rows?region(p.rows,rootGroup(p.rows)):'—')}
-        <Button intent={RefreshIntent(undefined)} buttonStyle="plain"><HStack spacing={4}>
-          <Image systemName="bolt.fill" font={11} foregroundStyle={/ms$/.test(delay)?blue:muted}/>
-          <Text font={15} fontWeight="bold" foregroundStyle={ink} lineLimit={1}>{delay}</Text>
-          <Spacer minLength={0}/>
-          <Image systemName="arrow.clockwise" font={11} foregroundStyle={purple}/>
-        </HStack></Button>
-        {label((tested?'上次测速 · '+tested:'点击 ↻ 测速')+(speedHistory()[0]?' · ↓'+speedHistory()[0].mbps+' Mbps':''),muted)}
-        </VStack>
-      </VStack>
+    <Text font={9} foregroundStyle={muted}>{p.time} · 近期请求归因，非精确对账</Text>
+    {rankTotal>0?<HStack spacing={1} frame={{height:6}}>
+      {rankRows.map((r,i)=><Capsule key={r.node}
+        frame={{width:Math.max(4,((r.bytes>0?r.bytes:r.count)/rankTotal)*300),height:6}}
+        fill={rankColors[i%rankColors.length]}/>)}
+    </HStack>:null}
+    <HStack spacing={6}>
+      <Text font={9} foregroundStyle={muted} frame={flex}>节点</Text>
+      <Text font={9} foregroundStyle={muted} frame={{width:44,alignment:'trailing'}}>占比</Text>
+      <Text font={9} foregroundStyle={blue} frame={{width:64,alignment:'trailing'}}>↓ 下载</Text>
+      <Text font={9} foregroundStyle={purple} frame={{width:64,alignment:'trailing'}}>↑ 上传</Text>
     </HStack>
-    <HStack spacing={rowGap}>{section(0)}{section(6)}</HStack>
-    {p.layout==='map' ? null : <HStack spacing={3} padding={{horizontal:6,vertical:7}} background={panel()}>
-      {property(ip?.asn && ip.isp?.length>11?'ASN':'ISP / 机构',shortISP(ip),blue)}
-      {divider(19)}
-      {property('IP 属性',ip?.kind==='未知'?'未分类':ip?.kind??'—')}
-      {divider(19)}
-      {property('纯净评分',ip?.score==null?'—':ip.score+' 分')}
-      {divider(19)}
-      {property('估算风险',ip?.score==null&&ip?'风险待核':ip?.risk??'—',ip?.risk==='高风险'?{light:'#BC3030',dark:'#FF8383'}:ip?.risk==='中风险'?amber:ip?.risk==='低风险'?green:muted)}
-      {divider(19)}
-      <VStack frame={column}>
-        <Button intent={IPRefreshIntent(undefined)} buttonStyle="plain">
-          <VStack spacing={3} frame={column} background={<RoundedRectangle cornerRadius={6} fill={{light:'#E8E5FE',dark:'#39354F'}}/>}>
-            <HStack spacing={3}>
-              <Image systemName="arrow.clockwise" font={8} foregroundStyle={purple}/>
-              <Text font={8} foregroundStyle={purple} lineLimit={1}>{last?.cached?'IP 缓存':'IP 检测'}</Text>
-            </HStack>
-            <Text font={10} fontWeight="semibold" monospacedDigit foregroundStyle={purple} lineLimit={1}>{!ip && last?.ipError?'重试':stamp}</Text>
-          </VStack>
-        </Button>
-      </VStack>
-    </HStack>}
+    {rankRows.map((r,i)=><HStack key={r.node} spacing={6}>
+      <Capsule frame={{width:7,height:7}} fill={rankColors[i%rankColors.length]}/>
+      <Text font={11} foregroundStyle={ink} lineLimit={1} minScaleFactor={0.6} frame={flex}>{nodeRegion(r.node)}</Text>
+      <Text font={11} monospacedDigit foregroundStyle={muted} frame={{width:44,alignment:'trailing'}}>
+        {rankTotal>0?(((r.bytes>0?r.bytes:r.count)/rankTotal)*100).toFixed(1)+'%':'—'}</Text>
+      <Text font={11} monospacedDigit foregroundStyle={ink} frame={{width:64,alignment:'trailing'}}>
+        {r.inBytes?fmtBytes(r.inBytes):r.bytes>0?fmtBytes(r.bytes):r.count+' 请求'}</Text>
+      <Text font={11} monospacedDigit foregroundStyle={muted} frame={{width:64,alignment:'trailing'}}>
+        {r.outBytes?fmtBytes(r.outBytes):'—'}</Text>
+    </HStack>)}
+    {!rankRows.length?<Text font={11} foregroundStyle={muted}>暂无近期请求归因</Text>:null}
+  </VStack>
+
+  if(xl) return <VStack spacing={8} padding={{horizontal:12,vertical:11}}
+    frame={{maxWidth:'infinity',maxHeight:'infinity',alignment:'center'}}>
+    {header}{mapCard}{metrics}{nodeCard}{section(6,true)}
+  </VStack>
+  return <VStack spacing={8} padding={{horizontal:12,vertical:11}}
+    frame={{maxWidth:'infinity',maxHeight:'infinity',alignment:'center'}}>
+    {header}{mapCard}{metrics}
+    <HStack spacing={8}>{section(0)}{section(6)}</HStack>
   </VStack>
 }

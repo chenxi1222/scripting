@@ -57,7 +57,7 @@ async function handshake(key:string) {
   session = {key, sid:null, protocol:'2025-11-25'}
   const {res, requestId, sid} = await post(key, 'initialize', {
     protocolVersion:'2025-11-25', capabilities:{},
-    clientInfo:{name:'surge-radar', version:'2.0.1'}}, 8000)
+    clientInfo:{name:'surge-radar', version:'3.0.0'}}, 8000)
   if (!res.ok) { session = null; throw Error('握手失败') }
   const v = await parseRpc(res, requestId)
   if (!v?.result?.protocolVersion) { session = null; throw Error('握手失败') }
@@ -232,18 +232,20 @@ export async function measureSelected() {
 // 节点流量排行（近似口径）：list_requests 近期请求按 policyName 归因计数，
 // 字节字段有则累加；另附 dump_runtime_data traffic 的 connector 总量作对账参考。
 // Surge 无节点级精确字节接口，此排行不等于节点真实流量。
-export async function trafficRanking(): Promise<{rows:{node:string,count:number,bytes:number}[],
+export async function trafficRanking(): Promise<{rows:{node:string,count:number,bytes:number,inBytes:number,outBytes:number}[],
   totalIn:number,totalOut:number,note:string}> {
   const [req, traffic] = await Promise.all([
     read('list_requests',{scope:'recent',limit:500}).catch(()=>null),
     read('dump_runtime_data',{type:'traffic'}).catch(()=>null)])
-  const map = new Map<string,{node:string,count:number,bytes:number}>()
+  const map = new Map<string,{node:string,count:number,bytes:number,inBytes:number,outBytes:number}>()
+  const sum=(q:any,keys:string[])=>keys.reduce((s,k)=>s+(typeof q?.[k]==='number'&&Number.isFinite(q[k])?q[k]:0),0)
   for (const q of req?.requests ?? []) {
     const node = typeof q?.policyName === 'string' && q.policyName ? q.policyName : '未知'
-    const bytes = ['downloadBytes','bytesIn','inBytes','receivedBytes','uploadBytes','bytesOut','outBytes','sentBytes']
-      .reduce((s,k)=>s+(typeof q?.[k]==='number'&&Number.isFinite(q[k])?q[k]:0),0)
-    const row = map.get(node) ?? {node,count:0,bytes:0}
-    row.count++; row.bytes += bytes; map.set(node,row)
+    const inBytes = sum(q,['downloadBytes','bytesIn','inBytes','receivedBytes'])
+    const outBytes = sum(q,['uploadBytes','bytesOut','outBytes','sentBytes'])
+    const row = map.get(node) ?? {node,count:0,bytes:0,inBytes:0,outBytes:0}
+    row.count++; row.bytes += inBytes+outBytes; row.inBytes += inBytes; row.outBytes += outBytes
+    map.set(node,row)
   }
   let totalIn = 0, totalOut = 0
   const conn = traffic?.connector
@@ -261,4 +263,31 @@ export function recordRefresh(family:string, ok:boolean, detail='') {
 }
 export function refreshDiag(): {when:number,family:string,ok:boolean,detail:string} | null {
   try { return JSON.parse(vault.get(diagSlot) || 'null') } catch { return null }
+}
+
+// 流量采样：connector 累计总量定时落盘（钥匙串），今日/近24h 用差值算，
+// 采样不足时返回 null 显示待核，不编造。计数回退（Surge 重启）时以当前值为准。
+const sampleSlot = 'surge.radar.traffic.samples.v1'
+type Sample = {when:number,totalIn:number,totalOut:number}
+export function recordTrafficSample(totalIn:number,totalOut:number){
+  try{
+    if(!Number.isFinite(totalIn)||!Number.isFinite(totalOut)) return
+    const list:Sample[] = JSON.parse(vault.get(sampleSlot)||'[]')
+    const last=list[list.length-1]
+    if(last && Date.now()-last.when<5*60000 && last.totalIn<=totalIn && last.totalOut<=totalOut) return
+    list.push({when:Date.now(),totalIn,totalOut})
+    vault.set(sampleSlot,JSON.stringify(list.filter(s=>Date.now()-s.when<8*86400000).slice(-400)))
+  }catch{}
+}
+export function trafficRange(range:'tunnel'|'today'|'24h',totalIn:number,totalOut:number):
+  {inBytes:number,outBytes:number,since:number}|null{
+  if(range==='tunnel') return {inBytes:totalIn,outBytes:totalOut,since:0}
+  try{
+    const list:Sample[] = JSON.parse(vault.get(sampleSlot)||'[]')
+    const day=new Date(); day.setHours(0,0,0,0)
+    const from=range==='today'?day.getTime():Date.now()-86400000
+    const base=[...list].reverse().find(s=>s.when<=from) ?? list.find(s=>s.when>=from)
+    if(!base || Date.now()-base.when<60000) return null
+    return {inBytes:Math.max(0,totalIn-base.totalIn),outBytes:Math.max(0,totalOut-base.totalOut),since:base.when}
+  }catch{return null}
 }
