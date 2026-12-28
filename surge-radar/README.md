@@ -1,4 +1,4 @@
-# Surge Radar 2.0.0
+# Surge Radar 2.0.1
 
 LoonRadar（zinhan666/LoonRadar）v8.0.7 功能的 Surge 版，后续跟随上游更新。数据源 Surge 本机 MCP `http://127.0.0.1:6171/v1/mcp`（必须 initialize 握手 + session），http-api Key 在设置页填、只存钥匙串、无硬编码。手动检测，隐藏 IP 与节点名（只显示地区）。
 
@@ -8,7 +8,7 @@ LoonRadar（zinhan666/LoonRadar）v8.0.7 功能的 Surge 版，后续跟随上�
 - **服务分区**：流媒体 / AI 各 6 项，分栏进度条 + 待核（已测地区未知）/ 待补（未测）计数 + 风险待核（数据源无评分）；点分区标题或诊断页按钮单独重测该区，保留另一区。
 - **测速组**：测速页选策略组，`test_policies` 测组内全部节点（上限 20）；组件 ↻ 测该组当前节点（未选组测根组 PROXY）。
 - **节点流量排行（近似）**：`list_requests` 近期请求按节点归因 + `dump_runtime_data traffic` connector 总量对账参考，标注口径；中号组件参数填「排行」显示。
-- **下载测速**：手动触发，轻测 4 MiB / 深测 25 MiB（speed.cloudflare.com），失败保留历史（最多 10 条）。
+- **下载测速**：手动触发，轻测 4 MiB / 深测 25 MiB。原 speed.cloudflare.com 对代理出口返回 403 挑战页，2.0.1 起改 Range 分块下载静态大文件，CacheFly → OVH → Vultr → Apple CDN 自动切换，失败报各端点具体原因并保留历史（最多 10 条）。
 - **应用内多页**：概览（地图/服务状态/排行/刷新诊断）/ 测速 / 诊断 / 设置。
 - **组件参数布局**：小组件参数填「地图 / 经典 / 紧凑 / 排行」覆盖设置页默认布局。
 - **刷新诊断**：记录最近组件刷新时间/尺寸/结果，概览页查看。

@@ -80,7 +80,7 @@ function App() {
 
   return <NavigationStack><ScrollView><VStack alignment="leading" spacing={12} padding={16}>
     <HStack spacing={6}>
-      <Text font={13} foregroundStyle={blue}>Surge Radar · 2.0.0</Text><Spacer minLength={0}/>
+      <Text font={13} foregroundStyle={blue}>Surge Radar · 2.0.1</Text><Spacer minLength={0}/>
       <Button title="关闭" action={()=>dismiss()}/>
     </HStack>
     <HStack spacing={8}>
@@ -129,13 +129,13 @@ function App() {
           <Spacer minLength={0}/><Text font={14}>{r.value}</Text></HStack>)}
       </Card>
       <Card title="下载测速">
-        {note('手动触发，访问 speed.cloudflare.com。轻测 4 MiB，深测 25 MiB，失败保留历史。')}
+        {note('手动触发，分块下载测速（CacheFly/OVH/Vultr/Apple 自动切换）。轻测 4 MiB，深测 25 MiB，失败保留历史。')}
         <HStack spacing={16}>
           <Button title="轻测 4 MiB" action={()=>void work(()=>downloadTest(false))}/>
           <Button title="深测 25 MiB" action={()=>void work(()=>downloadTest(true))}/>
         </HStack>
         {history.map((h,i)=><Text key={i} font={13}>
-          {new Date(h.when).toLocaleString('zh-CN')} · {h.deep?'深测':'轻测'} {h.mbps} Mbps</Text>)}
+          {new Date(h.when).toLocaleString('zh-CN')} · {h.deep?'深测':'轻测'} {h.mbps} Mbps{h.source?' · '+h.source:''}</Text>)}
         {!history.length ? note('暂无下载测速历史。') : null}
       </Card>
     </> : null}
@@ -183,7 +183,7 @@ async function main() {
   try {
     await Navigation.present({element:<App/>,modalPresentationStyle:'fullScreen'})
   } catch {
-    await Dialog.alert({title:'Surge Radar 2.0.0',message:'页面启动失败。请在 Scripting 内运行此脚本，并检查应用版本。'})
+    await Dialog.alert({title:'Surge Radar 2.0.1',message:'页面启动失败。请在 Scripting 内运行此脚本，并检查应用版本。'})
   }
   Script.exit()
 }

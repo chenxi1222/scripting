@@ -147,28 +147,87 @@ export async function diagnose(progress:(msg:string)=>void, section?:number) {
   return done+'/'+targets.length+' 首页返回 2xx。'+(ip?'采用 '+source:'IP 查询失败')+' · '+summary
 }
 
-// ---- 下载测速（手动触发）：Cloudflare 测速端点，轻测 4MiB / 深测 25MiB ----
-// 失败保留历史不覆盖；历史最多 10 条。
+// ---- 下载测速（手动触发）：轻测 4MiB / 深测 25MiB ----
+// 原 speed.cloudflare.com/__down 对代理/机房出口 IP 返回 403 挑战页（Cf-Mitigated: challenge），
+// 非浏览器请求过不了，故改用支持 Range 的静态大文件分块下载、多端点自动切换：
+// CacheFly（anycast，文件 10MiB，深测分块循环取不同偏移）→ OVH → Vultr → Apple CDN。
+// 每块 2MiB：有流式 reader 就边读边计数丢弃（不占内存、服务器忽略 Range 时读满即停），
+// 没有就 arrayBuffer 整块。失败保留历史不覆盖；历史最多 10 条。
 const speedSlot = 'surge.radar.download.v2'
-export type SpeedRecord = {when:number,mbps:number,bytes:number,deep:boolean}
+export type SpeedRecord = {when:number,mbps:number,bytes:number,deep:boolean,source?:string}
 export function speedHistory(): SpeedRecord[] {
   try { const v=JSON.parse(vault.get(speedSlot)||'[]'); return Array.isArray(v)?v:[] } catch { return [] }
 }
-export async function downloadTest(deep=false): Promise<string> {
-  const bytes = deep ? 25*1024*1024 : 4*1024*1024
-  const t0 = Date.now()
-  try {
-    const r = await request('https://speed.cloudflare.com/__down?bytes='+bytes,
-      {credentials:'omit',redirect:'error',headers:{'Cache-Control':'no-cache'},
-       signal:AbortSignal.timeout(deep?60000:30000)})
-    if (r.status<200||r.status>=300) return '下载测速失败（'+r.status+'），已保留历史'
-    const buf = await r.arrayBuffer()
-    const secs = Math.max(0.05,(Date.now()-t0)/1000)
-    const mbps = buf.byteLength*8/secs/1e6
-    const rec: SpeedRecord = {when:Date.now(),mbps:Math.round(mbps*10)/10,bytes:buf.byteLength,deep}
-    vault.set(speedSlot, JSON.stringify([rec,...speedHistory()].slice(0,10)))
-    return (deep?'深测 ':'轻测 ')+rec.mbps+' Mbps（'+(buf.byteLength/1048576).toFixed(1)+' MiB / '+secs.toFixed(1)+'s）'
-  } catch (e) {
-    return '下载测速失败（'+(e instanceof Error&&/timeout|abort/i.test(e.name)?'超时':'连接失败')+'），已保留历史'
+const speedEndpoints = [
+  {name:'CacheFly', url:'https://cachefly.cachefly.net/10mb.test', cap:10*1024*1024},
+  {name:'OVH', url:'https://proof.ovh.net/files/100Mb.dat', cap:100*1024*1024},
+  {name:'Vultr', url:'https://fra-de-ping.vultr.com/vultr.com.100MB.bin', cap:100*1024*1024},
+  {name:'Apple', url:'https://mensura.cdn-apple.com/api/v1/gm/large', cap:1024*1024*1024},
+]
+async function readChunk(r:any, want:number): Promise<number> {
+  const reader = r?.body?.getReader?.()
+  if (reader) {
+    let got = 0
+    try {
+      while (got < want) {
+        const {done, value} = await reader.read()
+        if (done) break
+        got += value?.byteLength ?? value?.length ?? 0
+      }
+    } finally { try { await reader.cancel?.() } catch {} }
+    return Math.min(got, want)
   }
+  const buf = await r.arrayBuffer()
+  return Math.min(buf.byteLength, want)
+}
+async function downloadFrom(ep:{name:string,url:string,cap:number}, total:number, deadline:number): Promise<number> {
+  // 3 路并发分块，避免单连接 RTT 把高速测低；认领偏移在 await 前同步完成，无竞态。
+  const chunk = 2*1024*1024
+  let claimed = 0, got = 0, offset = 0, failed = false
+  async function worker() {
+    while (!failed && claimed < total) {
+      const want = Math.min(chunk, total-claimed)
+      claimed += want
+      if (offset+want > ep.cap) offset = 0
+      const at = offset; offset += want
+      const left = deadline-Date.now()
+      if (left <= 0) { failed = true; throw Error('超时') }
+      try {
+        const r = await request(ep.url+'?r='+Date.now().toString(36)+at,
+          {credentials:'omit', redirect:'follow',
+           headers:{Range:'bytes='+at+'-'+(at+want-1), 'Cache-Control':'no-cache',
+             Accept:'application/octet-stream'},
+           signal:AbortSignal.timeout(Math.min(left, 30000))})
+        if (r.status!==200 && r.status!==206) throw Error('HTTP '+r.status)
+        const n = await readChunk(r, want)
+        if (n < want) throw Error(n<=0 ? '空响应' : '提前结束')
+        got += n
+      } catch (e) { failed = true; throw e }
+    }
+  }
+  await Promise.all([worker(), worker(), worker()])
+  if (got < total) throw Error('提前结束 '+got+'/'+total)
+  return got
+}
+export async function downloadTest(deep=false): Promise<string> {
+  const total = deep ? 25*1024*1024 : 4*1024*1024
+  const errors: string[] = []
+  for (const ep of speedEndpoints) {
+    const t0 = Date.now()
+    try {
+      const got = await downloadFrom(ep, total, t0+(deep?90000:45000))
+      const secs = Math.max(0.05,(Date.now()-t0)/1000)
+      const rec: SpeedRecord = {when:Date.now(), mbps:Math.round(got*8/secs/1e5)/10,
+        bytes:got, deep, source:ep.name}
+      vault.set(speedSlot, JSON.stringify([rec,...speedHistory()].slice(0,10)))
+      return (deep?'深测 ':'轻测 ')+rec.mbps+' Mbps（'+(got/1048576).toFixed(1)+' MiB / '+
+        secs.toFixed(1)+'s · '+ep.name+'）'
+    } catch (e) {
+      const msg = e instanceof Error
+        ? (/timeout|abort/i.test(e.name+' '+e.message) ? '超时' : e.message.slice(0,40))
+        : '连接失败'
+      errors.push(ep.name+' '+msg)
+    }
+  }
+  return '下载测速失败（'+errors.join('；')+'），已保留历史'
 }
