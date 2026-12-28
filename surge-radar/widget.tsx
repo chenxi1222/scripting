@@ -10,7 +10,8 @@ import type { Color, DynamicShapeStyle } from 'scripting'
 const GREEN: Color = '#34A853', ORANGE: Color = '#FF9500', BLUE: Color = '#0A84FF', RED: Color = '#FF3B30'
 const T1: DynamicShapeStyle = { light: '#1C1C1E', dark: '#FFFFFF' }
 const T2: DynamicShapeStyle = { light: '#6E6E73', dark: '#98989F' }
-const CARD: DynamicShapeStyle = { light: '#F2F2F7', dark: '#2C2C2E' }
+const CARD: DynamicShapeStyle = { light: '#FFFFFF', dark: '#1B2635' }
+const BG: DynamicShapeStyle = { light: '#EDF3FA', dark: '#0E1622' }
 
 function fmtBytes(n?: number): string {
   if (n === undefined || !Number.isFinite(n) || n < 0) return '—'
@@ -39,31 +40,27 @@ function Cell(p: { icon: string; label: string; value: string; sub?: string; col
 }
 function Traffic(p: { icon: string; label: string; value: string; color: Color }) {
   return (
-    <VStack alignment="leading" spacing={2} frame={{ maxWidth: 'infinity', alignment: 'leading' }}>
-      <HStack spacing={5}>
-        <Image systemName={p.icon} font={12} foregroundStyle={p.color} />
-        <Text font={10} foregroundStyle={T2} lineLimit={1}>{p.label}</Text>
-      </HStack>
-      <Text font={15} fontWeight="bold" monospacedDigit foregroundStyle={T1} lineLimit={1} minScaleFactor={0.6}>{p.value}</Text>
+    <VStack alignment="center" spacing={2} frame={{ maxWidth: 'infinity', alignment: 'center' }}>
+      <Text font={10} foregroundStyle={T2} lineLimit={1}>{p.label}</Text>
+      <Text font={13} fontWeight="bold" monospacedDigit foregroundStyle={T1} lineLimit={1} minScaleFactor={0.6}>{p.value}</Text>
     </VStack>
   )
 }
 function Memory(p: { used?: number }) {
   // Surge 无内存总量，只显示已用，不编造百分比。
   return (
-    <VStack alignment="leading" spacing={2} frame={{ maxWidth: 'infinity', alignment: 'leading' }}>
-      <HStack spacing={5}>
-        <Image systemName="memorychip" font={12} foregroundStyle={BLUE} />
-        <Text font={10} foregroundStyle={T2} lineLimit={1}>内存已用</Text>
-      </HStack>
-      <Text font={15} fontWeight="bold" monospacedDigit foregroundStyle={T1} lineLimit={1} minScaleFactor={0.6}>{fmtBytes(p.used)}</Text>
+    <VStack alignment="center" spacing={2} frame={{ maxWidth: 'infinity', alignment: 'center' }}>
+      <Text font={10} foregroundStyle={T2} lineLimit={1}>内存 --%</Text>
+      <Text font={13} fontWeight="bold" monospacedDigit foregroundStyle={T1} lineLimit={1} minScaleFactor={0.6}>{fmtBytes(p.used)}</Text>
     </VStack>
   )
 }
 
 
 async function main() {
-  const small = Widget.family === 'systemSmall'
+  const family = String(Widget.family)
+  const small = family === 'systemSmall'
+  const accessory = family.startsWith('accessory')
   const setupURL = Script.createRunURLScheme((Script as any).name || (Script as any).metadata?.name || 'Surge Radar')
   // 组件参数布局：参数填「地图/经典/紧凑/排行」覆盖设置页默认布局。
   const param = String((Widget as any).parameter || '')
@@ -102,7 +99,7 @@ async function main() {
   if (ok && stats) recordTrafficSample(stats.downloadBytes ?? 0, stats.uploadBytes ?? 0)
   // 四尺寸协同补测：快照缺失/过期时错峰补一个分区（AI 优先），全局锁 15 分钟，
   // 每轮只补 6 项、耗流量克制；设置页可关。尺寸错峰：大号立即、中号+锁、小号只在无快照时。
-  if (ok && prefs().autoFill && rows) {
+  if (ok && prefs().autoFill && rows && family.includes('Large')) {
     try {
       const snap = snapshot(profile, flow, rows)
       const ai = sectionStats(snap, 6), media = sectionStats(snap, 0)
@@ -112,7 +109,8 @@ async function main() {
         : String(Widget.family).includes('Medium') ? 5*60000 : 10*60000
       if (need >= 0 && Date.now()-lock > 15*60000+stagger) {
         vault.set('surge.radar.autofill.lock', String(Date.now()))
-        await diagnose(()=>{}, need).catch(()=>null)
+        await Promise.race([diagnose(()=>{}, need).catch(()=>null),
+          new Promise(r=>setTimeout(r,10000))])
       }
     } catch {}
   }
@@ -130,6 +128,13 @@ async function main() {
   const delay = latency(rows)
   const memUsed = pick(mm,'memory-bytes')
   const time = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+  if (accessory) {
+    Widget.present(<VStack spacing={2} padding={6} frame={{maxWidth:'infinity',maxHeight:'infinity'}}>
+      <Text font={12} fontWeight="bold" foregroundStyle={T1} lineLimit={1}>Surge · {mode}</Text>
+      <Text font={11} foregroundStyle={T2} lineLimit={1}>{exit} · {delay} · {time}</Text>
+    </VStack>, {policy:'after',date:new Date(Date.now()+900000)})
+    return
+  }
   const header = (
     <HStack spacing={6}>
       <Image filePath={Path.join((Script as any).directoryPath ?? (Script as any).directory, 'assets', 'Surge.png')} resizable frame={{ width: 20, height: 20 }} clipShape={{ type: 'rect', cornerRadius: 6 }} />
@@ -184,7 +189,7 @@ async function main() {
     Widget.present(<VStack spacing={5} padding={{vertical:6,horizontal:14}}
       frame={{maxWidth:'infinity',maxHeight:'infinity'}}>
       {header}
-      <ExitMap ip={snap?.ip} height={72}/>
+      <ExitMap ip={snap?.ip} height={46}/>
       {cards}
     </VStack>, {policy:'after',date:new Date(Date.now()+900000)})
     return
@@ -201,27 +206,30 @@ async function main() {
   const snap2 = rows ? snapshot(profile,flow,rows) : null
   const speed = speedHistory()[0]
   const svcCard = (name:string,file:string,value:string) => (
-    <VStack alignment="leading" spacing={4} padding={{horizontal:10,vertical:8}}
-      frame={{maxWidth:'infinity',alignment:'leading'}}
+    <VStack alignment="center" spacing={2} padding={{horizontal:9,vertical:5}}
+      frame={{maxWidth:'infinity',alignment:'center'}}
       background={<RoundedRectangle cornerRadius={14} style="continuous" fill={CARD}/>}>
       <HStack spacing={5}>
         <Image filePath={Path.join((Script as any).directoryPath ?? (Script as any).directory,'assets',file)}
           resizable frame={{width:17,height:17}} clipShape={{type:'rect',cornerRadius:4}}/>
         <Text font={11} fontWeight="semibold" foregroundStyle={T1} lineLimit={1}>{name}</Text>
       </HStack>
-      <Text font={14} fontWeight="bold" foregroundStyle={T1} lineLimit={1} minScaleFactor={0.6}>{value}</Text>
+      <Text font={13} fontWeight="bold" foregroundStyle={T1} lineLimit={1} minScaleFactor={0.6}>{value}</Text>
     </VStack>)
   const svcValue = (i:number) => {
     const st = snap2?.results?.[i], area = snap2?.regions?.[i]
     if (area && area !== '—') return area
     return st === '可达' ? '可达' : st ?? '未测'
   }
-  const bigCard = (label:string,value:string,color:Color) => (
-    <VStack alignment="leading" spacing={4} padding={{horizontal:10,vertical:8}}
-      frame={{maxWidth:'infinity',alignment:'leading'}}
+  const bigCard = (label:string,value:string,color:Color,icon?:string) => (
+    <VStack alignment="center" spacing={2} padding={{horizontal:9,vertical:5}}
+      frame={{maxWidth:'infinity',alignment:'center'}}
       background={<RoundedRectangle cornerRadius={14} style="continuous" fill={CARD}/>}>
-      <Text font={10} foregroundStyle={T2} lineLimit={1}>{label}</Text>
-      <Text font={15} fontWeight="bold" monospacedDigit foregroundStyle={color} lineLimit={1} minScaleFactor={0.55}>{value}</Text>
+      <HStack spacing={3}>
+        {icon ? <Image systemName={icon} font={10} foregroundStyle={color}/> : null}
+        <Text font={10} fontWeight="semibold" foregroundStyle={T2} lineLimit={1}>{label}</Text>
+      </HStack>
+      <Text font={13} fontWeight="bold" monospacedDigit foregroundStyle={color} lineLimit={1} minScaleFactor={0.55}>{value}</Text>
     </VStack>)
   const titleRow = (
     <HStack spacing={6}>
@@ -245,7 +253,8 @@ async function main() {
       </>}
     </HStack>)
   const view = small ? (
-    <VStack spacing={7} padding={11} frame={{maxWidth:'infinity',maxHeight:'infinity'}}>
+    <VStack spacing={5} padding={9} frame={{maxWidth:'infinity',maxHeight:'infinity'}}
+      background={<RoundedRectangle cornerRadius={24} style="continuous" fill={BG}/>}>
       {titleRow}
       <HStack spacing={8}>
         <Text font={11} fontWeight="semibold" foregroundStyle={BLUE}>{mode}</Text>
@@ -255,8 +264,8 @@ async function main() {
         <Text font={11} monospacedDigit foregroundStyle={BLUE}>· {time}</Text>
       </HStack>
       <HStack spacing={7}>
-        {bigCard('测速组',exit,T1)}
-        {bigCard('测延迟 ›',delay==='点刷新'?'-- ms':delay,GREEN)}
+        {bigCard('测速组',exit,T1,'globe')}
+        {bigCard('测延迟 ›',delay==='点刷新'?'-- ms':delay,GREEN,'bolt.fill')}
       </HStack>
       <HStack spacing={7}>
         {svcCard('ChatGPT','6448311069.jpg',svcValue(6))}
@@ -264,10 +273,11 @@ async function main() {
       </HStack>
     </VStack>
   ) : (
-    <VStack spacing={7} padding={{vertical:9,horizontal:13}}
-      frame={{maxWidth:'infinity',maxHeight:'infinity'}}>
+    <VStack spacing={5} padding={{vertical:7,horizontal:12}}
+      frame={{maxWidth:'infinity',maxHeight:'infinity'}}
+      background={<RoundedRectangle cornerRadius={24} style="continuous" fill={BG}/>}>
       {titleRow}
-      <HStack spacing={10} padding={{horizontal:10,vertical:7}}
+      <HStack spacing={10} padding={{horizontal:9,vertical:5}}
         background={<RoundedRectangle cornerRadius={13} style="continuous" fill={CARD}/>}>
         <Traffic icon="arrow.down.circle.fill" label="累计下载" value={fmtBytes(down)} color={GREEN}/>
         <Traffic icon="arrow.up.circle.fill" label="累计上传" value={fmtBytes(up)} color={ORANGE}/>
@@ -276,10 +286,10 @@ async function main() {
         <Memory used={memUsed}/>
       </HStack>
       <HStack spacing={7}>
-        {bigCard('测速组',exit,T1)}
-        {bigCard('测延迟 ›',delay==='点刷新'?'-- ms':delay,GREEN)}
-        {bigCard('深测值 ›',speed?speed.mbps+' Mbps':'-- Mbps',BLUE)}
-        {bigCard('IP 纯净度 ›',snap2?.ip?.score==null?'—':String(snap2.ip.score),GREEN)}
+        {bigCard('测速组',exit,T1,'globe')}
+        {bigCard('测延迟 ›',delay==='点刷新'?'-- ms':delay,GREEN,'bolt.fill')}
+        {bigCard('深测值 ›',speed?speed.mbps+' Mbps':'-- Mbps',BLUE,'arrow.down.circle.fill')}
+        {bigCard('IP 纯净度 ›',snap2?.ip?.score==null?'—':String(snap2.ip.score),GREEN,'shield.fill')}
       </HStack>
       {layout==='compact' ? null : <HStack spacing={7}>
         {svcCard('ChatGPT','6448311069.jpg',svcValue(6))}

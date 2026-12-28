@@ -1,4 +1,4 @@
-# Surge Radar 3.0.0
+# Surge Radar 3.0.1
 
 版面结构与功能对齐上游 LoonRadar（zinhan666/LoonRadar）v8.0.7 的 Surge 版，后续跟随上游更新。上游仓库无许可证文件，故不复制其源码：界面布局按其公开截图与功能说明用自有代码实现，仅替换数据层（Loon MCP → Surge 本机 MCP）。数据源 Surge 本机 MCP `http://127.0.0.1:6171/v1/mcp`（必须 initialize 握手 + session），http-api Key 在设置页填、只存钥匙串、无硬编码。手动检测，隐藏 IP 与节点名（只显示地区）。
 
@@ -32,3 +32,5 @@
 
 - `test_policies` 返回格式（解析兼容 results 字典/数组与多种延迟字段）、`list_requests` 字节字段有无、Canvas 地图绘制与大号布局高度、组件参数读取、协同补测锁与错峰、下载测速端点可达性。
 - IP 查询访问 ipapi.is / IPQuery / ipwho.is / IPinfo，服务检测访问 12 个服务首页，结果缓存 1 小时、策略变化失效。
+
+3.0.1：照上游预览图（radar-800/compact-800/radar-dark-800）对齐小组件版面并压缩各尺寸高度防溢出；地图卡去掉图下说明行、根背景浅蓝灰/深藏青、白卡、紧凑卡居中带图标、指标居中、内存进度轨道（无总量不编造百分比）；锁屏 accessory 尺寸简版；协同补测只在大号且限时 10 秒，避免阻塞小组件渲染。

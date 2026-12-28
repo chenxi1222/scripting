@@ -57,7 +57,7 @@ async function handshake(key:string) {
   session = {key, sid:null, protocol:'2025-11-25'}
   const {res, requestId, sid} = await post(key, 'initialize', {
     protocolVersion:'2025-11-25', capabilities:{},
-    clientInfo:{name:'surge-radar', version:'3.0.0'}}, 8000)
+    clientInfo:{name:'surge-radar', version:'3.0.1'}}, 8000)
   if (!res.ok) { session = null; throw Error('握手失败') }
   const v = await parseRpc(res, requestId)
   if (!v?.result?.protocolVersion) { session = null; throw Error('握手失败') }

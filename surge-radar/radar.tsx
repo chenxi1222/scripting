@@ -77,10 +77,10 @@ export function Radar(p:any){
 
   const mapCard=<HStack spacing={0} padding={0} frame={flex}
     background={<RoundedRectangle cornerRadius={16} style="continuous" fill={cardBg}/>}>
-    <VStack alignment="leading" spacing={5} padding={11} frame={flex}>
+    <VStack alignment="leading" spacing={4} padding={9} frame={flex}>
       <HStack spacing={6}>
         <Text font={17}>{flagOf(ip?.city,ip?.code)}</Text>
-        <Text font={19} fontWeight="bold" foregroundStyle={ink} lineLimit={1} minScaleFactor={0.6}>
+        <Text font={17} fontWeight="bold" foregroundStyle={ink} lineLimit={1} minScaleFactor={0.6}>
           {cityName(ip?.city??last?.ipError)}</Text>
         <Spacer minLength={0}/>
         <Button intent={IPRefreshIntent(undefined)} buttonStyle="plain">
@@ -124,7 +124,7 @@ export function Radar(p:any){
         </VStack>
       </HStack>
     </VStack>
-    <VStack frame={{width:xl?190:150}}><ExitMap ip={ip} height={xl?118:104}/></VStack>
+    <VStack frame={{width:xl?190:150}}><ExitMap ip={ip} height={xl?104:88} hideLabel/></VStack>
   </HStack>
 
   const metric=(name:string,value:string,sub?:string)=><VStack alignment="center" spacing={2} frame={column}>
@@ -132,7 +132,7 @@ export function Radar(p:any){
     <Text font={13} fontWeight="bold" monospacedDigit foregroundStyle={ink} lineLimit={1} minScaleFactor={0.6}>{value}</Text>
     {sub?<Text font={8} foregroundStyle={muted} lineLimit={1}>{sub}</Text>:null}
   </VStack>
-  const metrics=<HStack spacing={3} padding={{horizontal:6,vertical:8}}
+  const metrics=<HStack spacing={3} padding={{horizontal:6,vertical:6}}
     background={<RoundedRectangle cornerRadius={14} style="continuous" fill={cardBg}/>}>
     {metric('累计下载',p.download)}
     {divider(24)}
@@ -142,15 +142,19 @@ export function Radar(p:any){
     {divider(24)}
     {metric('活跃请求',p.active==null?'—':Number(p.active).toLocaleString('en-US'))}
     {divider(24)}
-    {metric('内存 --%',p.memory,'总量待核')}
+    <VStack alignment="center" spacing={2} frame={column}>
+      <Text font={9.5} foregroundStyle={muted} lineLimit={1}>内存 --%</Text>
+      <Text font={13} fontWeight="bold" monospacedDigit foregroundStyle={ink} lineLimit={1} minScaleFactor={0.6}>{p.memory}</Text>
+      <Capsule frame={{width:44,height:3}} fill={{light:'#D0DAE9',dark:'#49505E'}}/>
+    </VStack>
   </HStack>
 
   const tile=(i:number)=>{
     const [name,,appID]=sites[i],state=checks[i]??'未测',area=last?.regions?.[i]
     const detail=(area&&area!=='—'?area+' · ':'')+(state==='可达'?'可达':state)
-    return <HStack spacing={5} padding={{vertical:4,horizontal:2}} frame={flex}>
+    return <HStack spacing={5} padding={{vertical:2,horizontal:2}} frame={flex}>
       <Image filePath={Path.join((Script as any).directoryPath??(Script as any).directory,'assets',appID+'.jpg')}
-        resizable frame={{width:20,height:20}} clipShape={{type:'rect',cornerRadius:5}}/>
+        resizable frame={{width:18,height:18}} clipShape={{type:'rect',cornerRadius:5}}/>
       <VStack alignment="leading" spacing={1} frame={flex}>
         <Text font={10} fontWeight="semibold" foregroundStyle={ink} lineLimit={1} minScaleFactor={0.7}>{name}</Text>
         <Text font={8.5} foregroundStyle={state==='可达'?green:state==='未测'?muted:amber}
@@ -178,7 +182,7 @@ export function Radar(p:any){
       <Capsule frame={{width:Math.max(0,(st.ok/6)*(wide?220:110)),height:3}} fill={ai?purple:blue}/>
       <Capsule frame={{maxWidth:'infinity',height:3}} fill={{light:'#D0DAE9',dark:'#49505E'}}/>
     </HStack>
-    return <VStack spacing={5} padding={9} frame={flex}
+    return <VStack spacing={4} padding={7} frame={flex}
       background={<RoundedRectangle cornerRadius={14} style="continuous" fill={cardBg}/>}>
       {head}{bar}
       {wide?<>
@@ -196,7 +200,7 @@ export function Radar(p:any){
     totalIn:number,totalOut:number}|null
   const rankRows=(rank?.rows??[]).slice(0,6)
   const rankTotal=rankRows.reduce((s,r)=>s+(r.bytes>0?r.bytes:r.count),0)
-  const nodeCard=<VStack spacing={5} padding={11} frame={flex}
+  const nodeCard=<VStack spacing={4} padding={9} frame={flex}
     background={<RoundedRectangle cornerRadius={14} style="continuous" fill={cardBg}/>}>
     <HStack spacing={5}>
       <Image systemName="chart.bar.fill" font={11} foregroundStyle={blue}/>
@@ -238,12 +242,14 @@ export function Radar(p:any){
     {!rankRows.length?<Text font={11} foregroundStyle={muted}>暂无近期请求归因</Text>:null}
   </VStack>
 
-  if(xl) return <VStack spacing={8} padding={{horizontal:12,vertical:11}}
-    frame={{maxWidth:'infinity',maxHeight:'infinity',alignment:'center'}}>
+  if(xl) return <VStack spacing={6} padding={{horizontal:11,vertical:9}}
+    frame={{maxWidth:'infinity',maxHeight:'infinity',alignment:'center'}}
+    background={<RoundedRectangle cornerRadius={24} style="continuous" fill={{light:'#EDF3FA',dark:'#0E1622'}}/>}>
     {header}{mapCard}{metrics}{nodeCard}{section(6,true)}
   </VStack>
-  return <VStack spacing={8} padding={{horizontal:12,vertical:11}}
-    frame={{maxWidth:'infinity',maxHeight:'infinity',alignment:'center'}}>
+  return <VStack spacing={6} padding={{horizontal:11,vertical:9}}
+    frame={{maxWidth:'infinity',maxHeight:'infinity',alignment:'center'}}
+    background={<RoundedRectangle cornerRadius={24} style="continuous" fill={{light:'#EDF3FA',dark:'#0E1622'}}/>}>
     {header}{mapCard}{metrics}
     <HStack spacing={8}>{section(0)}{section(6)}</HStack>
   </VStack>

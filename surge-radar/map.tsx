@@ -57,7 +57,7 @@ export function exitPoint(ip:any): {lon:number,lat:number,label:string} | null {
   if (!p) return null
   return {lon:p[0],lat:p[1],label:(city && city!==ip.code ? city : ip.code)+(hit?'':'（首都近似）')}
 }
-export function ExitMap(p:{ip:any,height?:number}) {
+export function ExitMap(p:{ip:any,height?:number,hideLabel?:boolean}) {
   const pt = exitPoint(p.ip)
   const height = p.height ?? 104
   return <VStack spacing={2}>
@@ -84,10 +84,10 @@ export function ExitMap(p:{ip:any,height?:number}) {
           ctx.beginPath(); ctx.arc(px,py,1.2,0,Math.PI*2); ctx.fill()
         }
       }}/>
-    <HStack spacing={4}>
+    {p.hideLabel ? null : <HStack spacing={4}>
       <Text font={9} foregroundStyle={{light:'#60718B',dark:'#B6C5E0'}}>
         {pt ? '出口 · '+pt.label+'（离线地图）' : '出口位置待检测（离线地图）'}
       </Text>
-    </HStack>
+    </HStack>}
   </VStack>
 }

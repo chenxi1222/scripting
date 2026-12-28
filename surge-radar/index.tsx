@@ -215,7 +215,7 @@ async function main() {
   try {
     await Navigation.present({element:<App/>,modalPresentationStyle:'fullScreen'})
   } catch {
-    await Dialog.alert({title:'Surge Radar 3.0.0',message:'页面启动失败。请在 Scripting 内运行此脚本，并检查应用版本。'})
+    await Dialog.alert({title:'Surge Radar 3.0.1',message:'页面启动失败。请在 Scripting 内运行此脚本，并检查应用版本。'})
   }
   Script.exit()
 }
