@@ -198,6 +198,24 @@
       "adult": false,
       "description": "电视直播 GNTV 频道清单（港台/国际/央视卫视/地方），含 http 地址，同名多源由宿主切换。",
       "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/live-tv-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.renrenvideo",
+      "name": "人人视频",
+      "version": "1.0.1",
+      "type": "video",
+      "adult": false,
+      "description": "人人视频网页版视频源，支持分类、搜索、详情与完整播放（已绕过 VIP 试看限制）",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/renrenvideo-1.0.1.idjplugin"
+    },
+    {
+      "id": "com.huangjunjie.huangguo",
+      "name": "黄果短剧",
+      "version": "1.0.0",
+      "type": "shortdrama",
+      "adult": true,
+      "description": "黄果短剧（HGhubX 源转换）：最近上新/热门推荐/AI成人短剧/AI成人漫剧/原创，搜索/选集/播放；账号评论帖子未转换，付费集需官网。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/huangguo-1.0.0.idjplugin"
     }
   ]
 }
