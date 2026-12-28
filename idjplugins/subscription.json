@@ -1,203 +1,203 @@
 {
- "name": "宝宝巴士乐园插件",
- "plugins": [
-  {
-   "id": "com.idj.missav",
-   "name": "MissAV",
-   "version": "1.0.0",
-   "type": "video",
-   "adult": true,
-   "description": "MissAV 最近更新/中文字幕/搜索/播放（成人内容）",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/missav-1.0.0.idjplugin"
-  },
-  {
-   "id": "com.idj.rou07",
-   "name": "肉视频",
-   "version": "1.0.0",
-   "type": "video",
-   "adult": true,
-   "description": "肉视频分类/搜索/播放（Forward 组件转换）",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/rou07-1.0.0.idjplugin"
-  },
-  {
-   "id": "com.idj.huadu",
-   "name": "花都影院",
-   "version": "1.0.0",
-   "type": "video",
-   "adult": true,
-   "description": "花都影院分类/搜索/播放（成人内容）。线路域名可能更换，播放地址由源站下发。",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/huadu-1.0.0.idjplugin"
-  },
-  {
-   "id": "com.idj.mitao",
-   "name": "蜜桃",
-   "version": "1.0.0",
-   "type": "video",
-   "adult": true,
-   "description": "蜜桃视频/短剧/动漫/国产/黑料/直播分类、搜索与播放（成人内容）。会员锁定内容不解锁。",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/mitao-1.0.0.idjplugin"
-  },
-  {
-   "id": "com.idj.madou",
-   "name": "麻豆",
-   "version": "1.0.0",
-   "type": "video",
-   "adult": true,
-   "description": "麻豆分类/搜索/播放（成人内容）。播放地址由源站下发，带时效。",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/madou-1.0.0.idjplugin"
-  },
-  {
-   "id": "com.idj.jjmhw",
-   "name": "漫小肆韩漫",
-   "version": "1.0.0",
-   "type": "comic",
-   "adult": true,
-   "description": "漫小肆韩漫分类/搜索/章节阅读，成人内容。",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/jjmhw-1.0.0.idjplugin"
-  },
-  {
-   "id": "com.idj.jmcomic",
-   "name": "禁漫天堂",
-   "version": "1.0.3",
-   "type": "comic",
-   "adult": true,
-   "description": "禁漫天堂分类/搜索/章节阅读，成人内容。",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/jmcomic-1.0.3.idjplugin"
-  },
-  {
-   "id": "com.idj.wnacg",
-   "name": "绅士漫画",
-   "version": "1.0.2",
-   "type": "comic",
-   "adult": true,
-   "description": "绅士漫画更新/排行/分类/搜索/阅读，成人内容。",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/wnacg-1.0.2.idjplugin"
-  },
-  {
-   "id": "com.idj.dm5",
-   "name": "动漫屋",
-   "version": "1.0.2",
-   "type": "comic",
-   "adult": false,
-   "description": "动漫屋分类/搜索/章节阅读。",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/dm5-1.0.2.idjplugin"
-  },
-  {
-   "id": "com.idj.bilinovel",
-   "name": "哔哩轻小说",
-   "version": "1.0.2",
-   "type": "novel",
-   "adult": false,
-   "description": "哔哩轻小说 bilinovel.com 分类/搜索/章节阅读；主站被拦截时自动切镜像。",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/bilinovel-1.0.2.idjplugin"
-  },
-  {
-   "id": "com.idj.baozimanhua",
-   "name": "包子漫画",
-   "version": "1.0.2",
-   "type": "comic",
-   "adult": false,
-   "description": "包子漫画分类/搜索/章节阅读，多镜像自动切换。",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/baozimanhua-1.0.2.idjplugin"
-  },
-  {
-   "id": "com.idj.copymanga",
-   "name": "拷贝漫画",
-   "version": "1.0.3",
-   "type": "comic",
-   "adult": false,
-   "description": "拷贝漫画推荐/更新/排行/分类/搜索/章节阅读。",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/copymanga-1.0.3.idjplugin"
-  },
-  {
-   "id": "com.idj.insav.auto",
-   "name": "INSAV",
-   "version": "1.1.4",
-   "type": "video",
-   "adult": true,
-   "description": "INSAV 分类/搜索/播放（成人内容）",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/insav-auto-1.1.4.idjplugin"
-  },
-  {
-   "id": "com.idj.dsp91.auto",
-   "name": "91短视频",
-   "version": "1.1.7",
-   "type": "video",
-   "adult": true,
-   "description": "91短视频分类/搜索/播放（成人内容）",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/dsp91-auto-1.1.7.idjplugin"
-  },
-  {
-   "id": "com.iduanju.video.nnss88",
-   "name": "KKAV",
-   "version": "1.0.0",
-   "type": "video",
-   "adult": true,
-   "description": "nnss88 发布页 → KKAV 视频源：自动跟随轮换域名，首页分类、频道分页、搜索、详情线路、HLS/MP4 播放",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/nnss88-1.0.0.idjplugin"
-  },
-  {
-   "id": "com.idj.tangxin.official",
-   "name": "糖心Vlog",
-   "version": "1.0.8",
-   "type": "video",
-   "adult": true,
-   "description": "糖心Vlog 分类/搜索/播放（成人内容）",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/tangxin-auto-1.0.8.idjplugin"
-  },
-  {
-   "id": "com.idj.qysq.auto",
-   "name": "妻友社区",
-   "version": "1.0.9",
-   "type": "video",
-   "adult": true,
-   "description": "妻友社区分类/搜索/播放（成人内容）",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/qysq-1.0.9.idjplugin"
-  },
-  {
-   "id": "com.idj.live.bilibili",
-   "name": "哔哩哔哩直播",
-   "version": "1.0.0",
-   "type": "live",
-   "adult": false,
-   "description": "哔哩哔哩直播三级分类/推荐/搜索/播放，匿名接口，取流避 mcdn 优先 HLS。",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/live-bilibili-1.0.0.idjplugin"
-  },
-  {
-   "id": "com.idj.live.douyu",
-   "name": "斗鱼直播",
-   "version": "1.0.0",
-   "type": "live",
-   "adult": false,
-   "description": "斗鱼直播：分类、推荐、搜索与本地签名直连取流（默认超清720P，含 VPS 中转兜底）",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/live-douyu-1.0.0.idjplugin"
-  },
-  {
-   "id": "com.idj.live.huya",
-   "name": "虎牙直播",
-   "version": "1.0.0",
-   "type": "live",
-   "adult": false,
-   "description": "虎牙直播：分类、推荐、搜索与 profileRoom 本地重签名取流（默认封顶超清2000，FLV优先）",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/live-huya-1.0.0.idjplugin"
-  },
-  {
-   "id": "com.idj.live.kuaishou",
-   "name": "快手直播",
-   "version": "1.0.0",
-   "type": "live",
-   "adult": false,
-   "description": "快手直播推荐/分类/搜索主播/播放，匿名接口，取流优先列表签名地址（默认最高档）。",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/live-kuaishou-1.0.0.idjplugin"
-  },
-  {
-   "id": "com.idj.live.tv",
-   "name": "电视直播",
-   "version": "1.0.0",
-   "type": "live",
-   "adult": false,
-   "description": "电视直播 GNTV 频道清单（港台/国际/央视卫视/地方），含 http 地址，同名多源由宿主切换。",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/live-tv-1.0.0.idjplugin"
-  }
- ]
+  "name": "宝宝巴士乐园插件",
+  "plugins": [
+    {
+      "id": "com.idj.missav",
+      "name": "MissAV",
+      "version": "1.0.0",
+      "type": "video",
+      "adult": true,
+      "description": "MissAV 最近更新/中文字幕/搜索/播放（成人内容）",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/missav-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.rou07",
+      "name": "肉视频",
+      "version": "1.0.0",
+      "type": "video",
+      "adult": true,
+      "description": "肉视频分类/搜索/播放（Forward 组件转换）",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/rou07-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.huadu",
+      "name": "花都影院",
+      "version": "1.0.0",
+      "type": "video",
+      "adult": true,
+      "description": "花都影院分类/搜索/播放（成人内容）。线路域名可能更换，播放地址由源站下发。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/huadu-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.mitao",
+      "name": "蜜桃",
+      "version": "1.0.0",
+      "type": "video",
+      "adult": true,
+      "description": "蜜桃视频/短剧/动漫/国产/黑料/直播分类、搜索与播放（成人内容）。会员锁定内容不解锁。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/mitao-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.madou",
+      "name": "麻豆",
+      "version": "1.0.0",
+      "type": "video",
+      "adult": true,
+      "description": "麻豆分类/搜索/播放（成人内容）。播放地址由源站下发，带时效。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/madou-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.jjmhw",
+      "name": "漫小肆韩漫",
+      "version": "1.0.0",
+      "type": "comic",
+      "adult": true,
+      "description": "漫小肆韩漫分类/搜索/章节阅读，成人内容。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/jjmhw-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.jmcomic",
+      "name": "禁漫天堂",
+      "version": "1.0.3",
+      "type": "comic",
+      "adult": true,
+      "description": "禁漫天堂分类/搜索/章节阅读，成人内容。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/jmcomic-1.0.3.idjplugin"
+    },
+    {
+      "id": "com.idj.wnacg",
+      "name": "绅士漫画",
+      "version": "1.0.2",
+      "type": "comic",
+      "adult": true,
+      "description": "绅士漫画更新/排行/分类/搜索/阅读，成人内容。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/wnacg-1.0.2.idjplugin"
+    },
+    {
+      "id": "com.idj.dm5",
+      "name": "动漫屋",
+      "version": "1.0.2",
+      "type": "comic",
+      "adult": false,
+      "description": "动漫屋分类/搜索/章节阅读。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/dm5-1.0.2.idjplugin"
+    },
+    {
+      "id": "com.idj.bilinovel",
+      "name": "哔哩轻小说",
+      "version": "1.0.2",
+      "type": "novel",
+      "adult": false,
+      "description": "哔哩轻小说 bilinovel.com 分类/搜索/章节阅读；主站被拦截时自动切镜像。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/bilinovel-1.0.2.idjplugin"
+    },
+    {
+      "id": "com.idj.baozimanhua",
+      "name": "包子漫画",
+      "version": "1.0.2",
+      "type": "comic",
+      "adult": false,
+      "description": "包子漫画分类/搜索/章节阅读，多镜像自动切换。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/baozimanhua-1.0.2.idjplugin"
+    },
+    {
+      "id": "com.idj.copymanga",
+      "name": "拷贝漫画",
+      "version": "1.0.3",
+      "type": "comic",
+      "adult": false,
+      "description": "拷贝漫画推荐/更新/排行/分类/搜索/章节阅读。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/copymanga-1.0.3.idjplugin"
+    },
+    {
+      "id": "com.idj.insav.auto",
+      "name": "INSAV",
+      "version": "1.1.4",
+      "type": "video",
+      "adult": true,
+      "description": "INSAV 分类/搜索/播放（成人内容）",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/insav-auto-1.1.4.idjplugin"
+    },
+    {
+      "id": "com.idj.dsp91.auto",
+      "name": "91短视频",
+      "version": "1.1.7",
+      "type": "video",
+      "adult": true,
+      "description": "91短视频分类/搜索/播放（成人内容）",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/dsp91-auto-1.1.7.idjplugin"
+    },
+    {
+      "id": "com.iduanju.video.nnss88",
+      "name": "KKAV",
+      "version": "1.0.0",
+      "type": "video",
+      "adult": true,
+      "description": "nnss88 发布页 → KKAV 视频源：自动跟随轮换域名，首页分类、频道分页、搜索、详情线路、HLS/MP4 播放",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/nnss88-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.tangxin.official",
+      "name": "糖心Vlog",
+      "version": "1.0.8",
+      "type": "video",
+      "adult": true,
+      "description": "糖心Vlog 分类/搜索/播放（成人内容）",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/tangxin-auto-1.0.8.idjplugin"
+    },
+    {
+      "id": "com.idj.qysq.auto",
+      "name": "妻友社区",
+      "version": "1.0.9",
+      "type": "video",
+      "adult": true,
+      "description": "妻友社区分类/搜索/播放（成人内容）",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/qysq-1.0.9.idjplugin"
+    },
+    {
+      "id": "com.idj.live.bilibili",
+      "name": "哔哩哔哩直播",
+      "version": "1.0.0",
+      "type": "live",
+      "adult": false,
+      "description": "哔哩哔哩直播三级分类/推荐/搜索/播放，匿名接口，取流避 mcdn 优先 HLS。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/live-bilibili-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.live.douyu",
+      "name": "斗鱼直播",
+      "version": "1.0.1",
+      "type": "live",
+      "adult": false,
+      "description": "斗鱼直播：分类、推荐、搜索与本地签名直连取流（默认超清720P，含美国 VPS 中转与国内备用中转·最低清晰度）",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/live-douyu-1.0.1.idjplugin"
+    },
+    {
+      "id": "com.idj.live.huya",
+      "name": "虎牙直播",
+      "version": "1.0.0",
+      "type": "live",
+      "adult": false,
+      "description": "虎牙直播：分类、推荐、搜索与 profileRoom 本地重签名取流（默认封顶超清2000，FLV优先）",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/live-huya-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.live.kuaishou",
+      "name": "快手直播",
+      "version": "1.0.0",
+      "type": "live",
+      "adult": false,
+      "description": "快手直播推荐/分类/搜索主播/播放，匿名接口，取流优先列表签名地址（默认最高档）。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/live-kuaishou-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.live.tv",
+      "name": "电视直播",
+      "version": "1.0.0",
+      "type": "live",
+      "adult": false,
+      "description": "电视直播 GNTV 频道清单（港台/国际/央视卫视/地方），含 http 地址，同名多源由宿主切换。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/live-tv-1.0.0.idjplugin"
+    }
+  ]
 }
