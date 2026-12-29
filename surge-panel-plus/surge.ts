@@ -238,12 +238,12 @@ function groupOf(x: any, prior?: Group): Group {
   const now = label(x.selected ?? x.selectedPolicy ?? x.current ?? x.now) || prior?.now || ""
   const kind = String(x.type ?? x.policyType ?? prior?.type ?? "")
   const manual = x.manual ?? x.isManual ?? x.selectable
-  const selectable = /url.?test|fallback|load.?balance|auto|ssid/i.test(kind)
+  const selectable = /url.?test|fallback|load.?balance|smart|auto|ssid|自动|智能|故障转移|负载均衡/i.test(kind)
     ? false
     : typeof manual === "boolean"
       ? manual
       : kind
-        ? /^(select|selector|manual)$/i.test(kind)
+        ? /select|selector|manual|手动选择/i.test(kind)
         : (prior?.selectable ?? Boolean(subs.length))
   return {
     name,
@@ -471,17 +471,39 @@ export async function loadSurge(options: ReadOptions = {}): Promise<{ data: Surg
 
 const isEmpty = (value: unknown) => value === undefined || value === null || value === ""
 
-/** The milliseconds in a reply, 0 for no response, or `undefined` when it can't be told. */
+/** The milliseconds in a reply, 0 for no response, or `undefined` when it can't be told.
+ * Surge reports durations as fractional seconds in places, so a bare value under 10
+ * with a fraction is read as seconds; explicit "ms" text is always milliseconds. */
 export function delayOf(raw: unknown): number | undefined {
-  if (typeof raw === "number") return Number.isFinite(raw) ? Math.max(0, Math.round(raw)) : undefined
+  if (typeof raw === "number") {
+    if (!Number.isFinite(raw) || raw < 0) return raw < 0 ? 0 : undefined
+    return raw > 0 && raw < 10 && !Number.isInteger(raw) ? Math.round(raw * 1000) : Math.round(raw)
+  }
   if (typeof raw === "string") {
-    const ms = raw.match(/(\d+(?:\.\d+)?)\s*(?:ms|毫秒)/i)?.[1] ?? raw.match(/^\s*(-?\d+(?:\.\d+)?)\s*$/)?.[1]
-    if (ms !== undefined) return Math.max(0, Math.round(Number(ms)))
+    const ms = raw.match(/(\d+(?:\.\d+)?)\s*(?:ms|毫秒)/i)?.[1]
+    if (ms !== undefined) return Math.round(Number(ms))
+    const sec = raw.match(/(\d+(?:\.\d+)?)\s*(?:s|秒)(?![a-z])/i)?.[1] ?? raw.match(/^\s*(-?\d+(?:\.\d+)?)\s*$/)?.[1]
+    if (sec !== undefined) return delayOf(Number(sec))
     return /time\s*d?\s*-?out|超时|fail|失败|error|unreachable|不可用/i.test(raw) ? 0 : undefined
   }
   if (!raw || typeof raw !== "object") return undefined
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      const found = delayOf(item)
+      if (found !== undefined) return found
+    }
+    return undefined
+  }
   const x = raw as Record<string, unknown>
-  for (const key of ["delay", "latency", "ms", "delayMs", "latencyMs", "value", "result", "time", "error", "status", "text"]) {
+  if (x.success === false || x.ok === false) {
+    const found = delayOf(x.error ?? x.message ?? x.status)
+    return found ?? 0
+  }
+  for (const key of [
+    "latencyMs", "delayMs", "latency-ms", "delay-ms", "ms", "latency", "delay",
+    "tcpLatency", "tcp-latency", "tcp", "rtt", "ping", "duration", "elapsed",
+    "value", "result", "results", "policies", "data", "time", "status", "text", "message",
+  ]) {
     const found = isEmpty(x[key]) ? undefined : delayOf(x[key])
     if (found !== undefined) return found
   }
@@ -490,12 +512,16 @@ export function delayOf(raw: unknown): number | undefined {
 
 /** Surge may add to the node's name in its reply. Only one node was asked for, so the first result is the one. */
 export function benchmarkOf(reply: any, name: string): number | undefined {
-  const { results } = reply ?? {}
-  if (results && typeof results === "object") {
-    const all = Array.isArray(results) ? results : Object.values(results)
-    const named = Array.isArray(results) ? results.find((item) => label(item) === name) : results[name]
-    const found = delayOf(named ?? all[0])
-    if (found !== undefined) return found
+  for (const pool of [reply?.results, reply?.policies, reply?.data, reply?.result, reply]) {
+    if (!pool || typeof pool !== "object") continue
+    if (Array.isArray(pool)) {
+      const named = pool.find((item) => label(item) === name || item?.policy === name || item?.node === name)
+      const found = delayOf(named ?? pool[0])
+      if (found !== undefined) return found
+    } else if (name in pool) {
+      const found = delayOf(pool[name])
+      if (found !== undefined) return found
+    }
   }
   return delayOf(reply)
 }
@@ -504,7 +530,7 @@ export async function testNode(name: string): Promise<SurgeData> {
   if (!measurable(name)) throw new Error("当前没有可测速节点")
   const tools = await discover()
   if (!hasTool(tools, "test_policies")) throw new Error("当前 Surge 版本未提供节点测速")
-  const result = await mcp("test_policies", { policies: [name], test: "latency" }, 20)
+  const result = await mcp("test_policies", { policies: [name], test: "latency" }, 30)
   const ms = benchmarkOf(result, name)
   // Showing what came back makes an unknown format easy to report.
   if (ms === undefined) throw new Error(`看不懂 Surge 的测速结果：${JSON.stringify(result.results ?? result).slice(0, 80)}`)

@@ -15,7 +15,7 @@ export function About() {
           查看所参考版本的说明原文
         </Link>
       </Section>
-      <Section header={<Text>Surge Panel Plus · v1.0.0（基于 Loon Panel Plus v1.0.4）</Text>}>
+      <Section header={<Text>Surge Panel Plus · v1.0.1（基于 Loon Panel Plus v1.0.4）</Text>}>
         <Text>
           基于 Fanbuz 的 Loon Panel Plus（© 2026 Fanbuz · MIT License）移植：保留版面与功能，数据层改为 Surge 本机 MCP。未包含 Stash Panel 的源码、图标、图片或安装包。
         </Text>

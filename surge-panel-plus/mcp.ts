@@ -116,7 +116,7 @@ async function handshake(timeout: number) {
   session = { key: token, sid: null, protocol: "2025-11-25" }
   const { res, id, sid } = await post(
     "initialize",
-    { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "surge-panel-plus", version: "1.0.0" } },
+    { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "surge-panel-plus", version: "1.0.1" } },
     timeout,
   )
   if (!res.ok) {
@@ -187,7 +187,9 @@ export async function mcp(name: string, args: Args = {}, timeout = 8): Promise<a
       value = { text }
     }
   }
-  if (value?.error || value?.success === false || value?.ok === false) throw failure(name, JSON.stringify(value))
+  // A test result may carry ok/success false for a timed-out node; that is data, not a call failure.
+  if (value?.error || ((value?.success === false || value?.ok === false) && !value?.results && !value?.policies))
+    throw failure(name, JSON.stringify(value))
   return value
 }
 
@@ -266,7 +268,7 @@ export function selection(tools: Tools, group: string, node: string): Action | u
 
 export function modeArgument(tools: Tools, mode: number): Action | undefined {
   if (![0, 1, 2].includes(mode)) return
-  const names = [["direct"], ["rule"], ["global"]][mode]
+  const names = [["direct"], ["rule"], ["proxy", "global"]][mode]
   for (const tool of tools.list) {
     if (tool.name !== "set_outbound_mode") continue
     const props = tool.inputSchema?.properties ?? {}
