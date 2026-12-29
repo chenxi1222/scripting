@@ -9,7 +9,7 @@
     "en": "Surge dashboard, policy switcher and data usage tracker, with instrument-style widgets for the Home Screen, Lock Screen and Control Center. Ported from Fanbuz’s Loon Panel Plus (MIT).",
     "zh": "Surge 面板：查看线路延迟，切换节点和策略组，跟踪机场订阅流量。附仪表盘风格的桌面、锁屏小组件和控制中心按钮，通过本机 MCP 连接。基于 Fanbuz 的 Loon Panel Plus（MIT）移植。"
   },
-  "version": "1.0.1",
+  "version": "1.0.2",
   "entry": "index.tsx",
   "icon": "gauge.with.dots.needle.67percent",
   "color": "rgba(28, 28, 30, 1)",

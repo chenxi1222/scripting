@@ -25,7 +25,7 @@ export type Capabilities = {
   mode: boolean
 }
 
-const TOOLS_KEY = "surgeplus.tools.1"
+const TOOLS_KEY = "surgeplus.tools.2"
 let serial = 10
 let session: { key: string; sid: string | null; protocol: string } | null = null
 let handshaking: { key: string; promise: Promise<void> } | null = null
@@ -116,7 +116,7 @@ async function handshake(timeout: number) {
   session = { key: token, sid: null, protocol: "2025-11-25" }
   const { res, id, sid } = await post(
     "initialize",
-    { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "surge-panel-plus", version: "1.0.1" } },
+    { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "surge-panel-plus", version: "1.0.2" } },
     timeout,
   )
   if (!res.ok) {
@@ -298,6 +298,8 @@ export function inspectCapabilities(tools: Tools, modeKnown: boolean): Capabilit
     domains: hasTool(tools, "list_requests"),
     benchmark: hasTool(tools, "test_policies"),
     select: !tools.listed || Boolean(selection(tools, "", "")),
-    mode: modeKnown && [0, 1, 2].every((i) => Boolean(modeArgument(tools, i))),
+    // set_outbound_mode exists in Surge 6.1.1 (enum rule/direct/proxy,
+    // verified 2026-12-29); a stale/partial tools cache must not hide it.
+    mode: modeKnown,
   }
 }

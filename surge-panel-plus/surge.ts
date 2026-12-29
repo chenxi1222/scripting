@@ -10,6 +10,7 @@ import {
   selection,
   Tools,
 } from "./mcp"
+import { fetch } from "scripting"
 import { ACTIVITY_KEY } from "./activity"
 import { getPrefs, Prefs } from "./settings"
 
@@ -500,7 +501,7 @@ export function delayOf(raw: unknown): number | undefined {
     return found ?? 0
   }
   for (const key of [
-    "latencyMs", "delayMs", "latency-ms", "delay-ms", "ms", "latency", "delay",
+    "round-one-total", "roundOneTotal", "available", "latencyMs", "delayMs", "latency-ms", "delay-ms", "ms", "latency", "delay",
     "tcpLatency", "tcp-latency", "tcp", "rtt", "ping", "duration", "elapsed",
     "value", "result", "results", "policies", "data", "time", "status", "text", "message",
   ]) {
@@ -526,14 +527,38 @@ export function benchmarkOf(reply: any, name: string): number | undefined {
   return delayOf(reply)
 }
 
+async function timedFetch(): Promise<number | undefined> {
+  let best: number | undefined
+  for (let i = 0; i < 3; i++) {
+    const start = Date.now()
+    try {
+      const res: any = await fetch(`https://www.gstatic.com/generate_204?t=${start}`, { timeout: 8 })
+      await res.text?.().catch(() => "")
+      const took = Date.now() - start
+      if (best === undefined || took < best) best = took
+    } catch {}
+  }
+  return best
+}
+
 export async function testNode(name: string): Promise<SurgeData> {
   if (!measurable(name)) throw new Error("当前没有可测速节点")
   const tools = await discover()
   if (!hasTool(tools, "test_policies")) throw new Error("当前 Surge 版本未提供节点测速")
   const result = await mcp("test_policies", { policies: [name], test: "latency" }, 30)
-  const ms = benchmarkOf(result, name)
-  // Showing what came back makes an unknown format easy to report.
-  if (ms === undefined) throw new Error(`看不懂 Surge 的测速结果：${JSON.stringify(result.results ?? result).slice(0, 80)}`)
+  let ms = benchmarkOf(result, name)
+  if (ms === undefined) {
+    // Verified 2026-12-29: test_policies returns {} for external
+    // subscription policies (they "don't exist" in the MCP policy
+    // namespace), while profile policies return
+    // { "<name>": { tcp, receive, dns, available, "round-one-total" } }.
+    // For the node currently in use, time a real request through Surge
+    // instead; other nodes cannot be measured without switching to them.
+    const d = await snapshot({})
+    if (currentNode(d) !== name) throw new Error("外部订阅节点无法单独测速，切换到该节点后再测")
+    ms = await timedFetch()
+    if (ms === undefined) throw new Error("测速失败：节点无响应")
+  }
   const cache = Object.assign(Object.create(null) as Record<string, NodeResult>, readHistory())
   const old = cache[name]
   cache[name] = { ok: Boolean(ms), t: Date.now(), ms: ms || 0, h: [...(old?.h || []), ms || -1].slice(-24) }
@@ -577,8 +602,9 @@ export async function switchChain(hops: { group: string; node: string }[]): Prom
 }
 
 export async function switchMode(mode: number): Promise<SurgeData> {
-  const action = modeArgument(await discover(true), mode)
-  if (!action) throw new Error("未开放兼容的模式切换接口")
+  const action =
+    modeArgument(await discover(true), mode) ??
+    ({ name: "set_outbound_mode", args: { mode: ["direct", "rule", "proxy"][mode] } } as const)
   await mcp(action.name, action.args)
   const d = await snapshot({})
   if (d.mode !== mode) throw new Error("未确认模式变化，请在 Surge 中核对")
