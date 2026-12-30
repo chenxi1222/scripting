@@ -306,15 +306,6 @@
    "adult": true,
    "description": "尤物百科分类/搜索/详情/播放（成人内容）",
    "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/u5book-1.0.5.idjplugin"
-  },
-  {
-   "id": "com.idj.avple",
-   "name": "AVPLE",
-   "version": "1.0.0",
-   "type": "video",
-   "adult": true,
-   "description": "AVPLE频道/搜索/详情/播放，需完成站点验证（成人内容）",
-   "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/avple-1.0.0.idjplugin"
   }
  ]
 }
