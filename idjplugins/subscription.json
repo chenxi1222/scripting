@@ -243,6 +243,42 @@
       "adult": true,
       "description": "AI淫航（成人内容）",
       "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/aiyinhang-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.huangjunjie.ai91crdj",
+      "name": "91成人短剧",
+      "version": "1.0.1",
+      "type": "shortdrama",
+      "adult": true,
+      "description": "91成人短剧（成人内容）",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/91crdjai-1.0.1.idjplugin"
+    },
+    {
+      "id": "com.huangjunjie.aihi",
+      "name": "AIHI短剧",
+      "version": "1.0.0",
+      "type": "shortdrama",
+      "adult": true,
+      "description": "AIHI短剧（成人内容）",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/aihi-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.huangjunjie.aiwu",
+      "name": "AI污短剧",
+      "version": "1.0.0",
+      "type": "shortdrama",
+      "adult": true,
+      "description": "AI污短剧（成人内容）",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/aiwu-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.huangjunjie.aisxp",
+      "name": "AI小视频",
+      "version": "1.0.0",
+      "type": "shortdrama",
+      "adult": true,
+      "description": "AI小视频（成人内容）",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/aisxp-1.0.0.idjplugin"
     }
   ]
 }
