@@ -216,6 +216,33 @@
       "adult": true,
       "description": "黄果短剧（HGhubX 源转换）：最近上新/热门推荐/AI成人短剧/AI成人漫剧/原创，搜索/选集/播放；账号评论帖子未转换，付费集需官网。",
       "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/huangguo-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.one",
+      "name": "ONE一个",
+      "version": "1.0.61",
+      "type": "video",
+      "adult": true,
+      "description": "ONE 一个 · 影视/图文/直播合集（成人内容）",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/one-1.0.61.idjplugin"
+    },
+    {
+      "id": "com.huangjunjie.huangguotop",
+      "name": "黄果短剧榜",
+      "version": "1.0.0",
+      "type": "shortdrama",
+      "adult": true,
+      "description": "黄果短剧榜（成人内容）",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/huangguotop-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.huangjunjie.aiyinhang",
+      "name": "AI淫航",
+      "version": "1.0.0",
+      "type": "shortdrama",
+      "adult": true,
+      "description": "AI淫航（成人内容）",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/aiyinhang-1.0.0.idjplugin"
     }
   ]
 }
