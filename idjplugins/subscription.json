@@ -279,6 +279,15 @@
       "adult": true,
       "description": "AI小视频（成人内容）",
       "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/aisxp-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.haijiaolove.idj",
+      "name": "海角情",
+      "version": "1.1.5",
+      "type": "video",
+      "adult": true,
+      "description": "海角情分类/搜索/详情/播放（成人内容）",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/haijiaolove-1.1.5.idjplugin"
     }
   ]
 }
