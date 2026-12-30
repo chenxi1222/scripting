@@ -288,6 +288,15 @@
       "adult": true,
       "description": "海角情分类/搜索/详情/播放（成人内容）",
       "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/haijiaolove-1.1.5.idjplugin"
+    },
+    {
+      "id": "com.idj.tangxinvlog",
+      "name": "糖心Vlog镜像",
+      "version": "1.0.0",
+      "type": "video",
+      "adult": true,
+      "description": "糖心Vlog镜像站分类/搜索/详情/播放（成人内容）",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/tangxinvlog-1.0.0.idjplugin"
     }
   ]
 }
