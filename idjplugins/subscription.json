@@ -306,6 +306,24 @@
       "adult": true,
       "description": "尤物百科分类/搜索/详情/播放（成人内容）",
       "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/u5book-1.0.4.idjplugin"
+    },
+    {
+      "id": "com.idj.baoyu",
+      "name": "鲍鱼tv",
+      "version": "2.0.1",
+      "type": "video",
+      "adult": true,
+      "description": "鲍鱼tv 多站聚合：爱交/TEENXY/XVideos/XNXX/Porntrex/Pornhub/Eporner/xHamster/YouPorn/RedTube/TXXX/Beeg 及直播，分类/搜索/播放（成人内容）。由 MyDouyin 版转换。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/baoyu-2.0.1.idjplugin"
+    },
+    {
+      "id": "com.idj.aichigua",
+      "name": "AI吃瓜全站",
+      "version": "2.0.5",
+      "type": "video",
+      "adult": true,
+      "description": "AI吃瓜全站：视频/二次元/AI短剧/黑料分类、搜索、详情与播放（成人内容）。由 MyDouyin 版转换。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/aichigua-2.0.5.idjplugin"
     }
   ]
 }
