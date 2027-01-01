@@ -355,11 +355,11 @@
     {
       "id": "com.idj.aichigua",
       "name": "AI吃瓜全站",
-      "version": "2.0.5",
+      "version": "2.0.6",
       "type": "video",
       "adult": true,
       "description": "AI吃瓜全站：视频/二次元/AI短剧/黑料分类、搜索、详情与播放（成人内容）。由 MyDouyin 版转换。",
-      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/aichigua-2.0.5.idjplugin"
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/aichigua-2.0.6.idjplugin"
     }
   ]
 }
