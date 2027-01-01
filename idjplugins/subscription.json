@@ -157,29 +157,29 @@
     {
       "id": "com.idj.live.bilibili",
       "name": "哔哩哔哩直播",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "type": "live",
       "adult": false,
-      "description": "哔哩哔哩直播三级分类/推荐/搜索/播放，匿名接口，取流避 mcdn 优先 HLS。",
-      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/live-bilibili-1.0.0.idjplugin"
+      "description": "哔哩哔哩直播三级分类/推荐/搜索/播放，匿名接口，CDN五级打分（gotcha>cn-*>其他>gotcha101/ov>mcdn最后）+静默降档重试+换格式优先。借鉴MyDouyin（Apache-2.0）。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/live-bilibili-1.0.1.idjplugin"
     },
     {
       "id": "com.idj.live.douyu",
       "name": "斗鱼直播",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "type": "live",
       "adult": false,
-      "description": "斗鱼直播：分类、推荐、搜索与本地签名直连取流（默认超清720P，含美国 VPS 中转与国内备用中转·最低清晰度）",
-      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/live-douyu-1.0.1.idjplugin"
+      "description": "斗鱼直播：分类、推荐、搜索与本地签名直连取流（默认超清720P，含美国/国内中转），静默降档探测中间档+cookie续期重试。借鉴MyDouyin（Apache-2.0）。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/live-douyu-1.0.2.idjplugin"
     },
     {
       "id": "com.idj.live.huya",
       "name": "虎牙直播",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "type": "live",
       "adult": false,
-      "description": "虎牙直播：分类、推荐、搜索与 profileRoom 本地重签名取流（默认封顶超清2000，FLV优先）",
-      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/live-huya-1.0.0.idjplugin"
+      "description": "虎牙直播：分类、推荐、搜索与本地重签名取流（默认封顶超清2000，HEVC线路+H264回退，FLV优先）。借鉴MyDouyin（Apache-2.0）。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/live-huya-1.0.1.idjplugin"
     },
     {
       "id": "com.idj.live.kuaishou",
@@ -198,6 +198,33 @@
       "adult": false,
       "description": "电视直播 GNTV 频道清单（港台/国际/央视卫视/地方），含 http 地址，同名多源由宿主切换。",
       "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/live-tv-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.live.douyin",
+      "name": "抖音直播",
+      "version": "1.0.0",
+      "type": "live",
+      "adult": false,
+      "description": "抖音直播三级分类/推荐/搜索/播放，匿名 ttwid 接口无需登录，取流 web/enter + reflow 兜底，多档 HLS/FLV 主备线。借鉴 MyDouyin（Apache-2.0）抖音直播实现。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/live-douyin-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.live.twitch",
+      "name": "Twitch直播",
+      "version": "1.0.0",
+      "type": "live",
+      "adult": false,
+      "description": "Twitch直播：热门分类/热门频道/频道名直达搜索/popout令牌取流（默认720p封顶），匿名无需登录；需海外网络，关键词搜索被平台integrity校验拦截、仅支持输入频道login直达，订阅限定/成人频道需登录不支持。接口思路借鉴MyDouyin（Apache-2.0）。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/live-twitch-1.0.0.idjplugin"
+    },
+    {
+      "id": "com.idj.live.soop",
+      "name": "SOOP直播",
+      "version": "1.0.0",
+      "type": "live",
+      "adult": false,
+      "description": "SOOP直播（原AfreecaTV）：热门/分类/搜索/逐档aid取流（默认720p封顶），匿名无需登录；需海外网络，密码房/订阅限定/成人内容需登录不支持，内容以韩语为主。接口思路借鉴MyDouyin（Apache-2.0）。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/live-soop-1.0.0.idjplugin"
     },
     {
       "id": "com.idj.renrenvideo",
