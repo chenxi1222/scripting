@@ -1,0 +1,15 @@
+#!name=Surge Tailscale 外部反射 (10.7.0.1)
+#!desc=替代 Surge 6.2.0+ 移除的 [IP Rewrite] reflect 回环，将 10.7.0.1 流量经 Tailscale 反射主机回环到本机（如 SideStore 刷新）。启用前请将 policy 参数改为你主配置 [Proxy] 中的实际 Tailscale 策略名，并在主配置 [Tailscale <section-name>] 中补充 allow-peer-access = true 与 peer-passthrough-ports = 49152-65535。
+#!system=ios
+#!arguments=policy:MyTailscale
+#!arguments-desc=policy: 主配置 [Proxy] 中已定义的 Tailscale 策略名（必须一字不差）
+
+[General]
+# 全局关闭 IPv6 VIF；若日常有 IPv6 需求且出现异常，请先排查或停用本模块
+ipv6-vif = off
+# 强制 Surge VIF 接管 10.7.0.1/32（/32 比 10.0.0.0/8 更精确，优先生效）
+tun-included-routes = %INSERT% 10.7.0.1/32
+
+[Rule]
+# 参数 {{{policy}}} 会自动替换为你填写的 Tailscale 策略名
+IP-CIDR,10.7.0.1/32,{{{policy}}},no-resolve
