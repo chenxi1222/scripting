@@ -227,6 +227,15 @@
       "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/live-soop-1.0.0.idjplugin"
     },
     {
+      "id": "com.idj.live.radio",
+      "name": "网络电台",
+      "version": "1.0.0",
+      "type": "live",
+      "adult": false,
+      "description": "网络电台：20条精选华语台（实测https可播）+ radio-browser.info 社区库分类/搜索，只保留https流。借鉴MyDouyin（Apache-2.0）。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/live-radio-1.0.0.idjplugin"
+    },
+    {
       "id": "com.idj.renrenvideo",
       "name": "人人视频",
       "version": "1.0.1",
