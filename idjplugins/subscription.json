@@ -227,6 +227,15 @@
       "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/live-soop-1.0.0.idjplugin"
     },
     {
+      "id": "com.idj.live.panda",
+      "name": "PandaTV直播",
+      "version": "1.0.0",
+      "type": "live",
+      "adult": false,
+      "description": "PandaTV直播（韩国pandalive）：热门/分类/搜索/IVS多档取流（默认720p封顶），匿名无需登录；需海外网络，密码房/粉丝房/成人内容需登录不支持，内容以韩语为主。接口思路借鉴MyDouyin（Apache-2.0）。",
+      "manifest": "https://raw.githubusercontent.com/chenxi1222/scripting/main/idjplugins/live-panda-1.0.0.idjplugin"
+    },
+    {
       "id": "com.idj.live.radio",
       "name": "网络电台",
       "version": "1.0.0",
